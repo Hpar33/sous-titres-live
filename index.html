@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Traduction live">
+  <meta name="description" content="Sous-titres en direct : écoute le grec et affiche la traduction en français ou en anglais.">
+  <title>Traduction live — Grec vers français ou anglais</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --ink: #fff8e7;
+      --gold: #ffe566;
+      --gold-dim: #c9b04a;
+      --muted: #b8b3a6;
+      --line: #2a2a2a;
+      --danger: #ff5a5a;
+      --ok: #5ee0a0;
+      --panel: #121212;
+      --btn: #1c1c1c;
+      --sub-size: 2.15rem;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-l: env(safe-area-inset-left, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding: calc(0.7rem + var(--safe-t)) calc(0.85rem + var(--safe-r)) calc(0.7rem + var(--safe-b)) calc(0.85rem + var(--safe-l));
+      overflow: hidden;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: var(--btn);
+      border: 1px solid #333;
+      border-radius: 999px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      padding-bottom: 0.55rem;
+    }
+
+    .brand {
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      color: var(--gold);
+    }
+
+    .brand p {
+      margin-top: 0.15rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    #status {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      padding-top: 0.15rem;
+    }
+
+    #status .dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: #555;
+      flex-shrink: 0;
+    }
+
+    body.is-running #status .dot {
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(94, 224, 160, 0.7);
+      animation: pulse 1.6s ease-out infinite;
+    }
+
+    body.is-error #status .dot { background: var(--danger); }
+    body.is-error #status { color: #ffb4b4; }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(94, 224, 160, 0.55); }
+      70% { box-shadow: 0 0 0 0.55rem rgba(94, 224, 160, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(94, 224, 160, 0); }
+    }
+
+    #banner {
+      display: none;
+      flex-shrink: 0;
+      margin-bottom: 0.65rem;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid #5a3030;
+      border-radius: 12px;
+      background: #1a0c0c;
+      color: #ffd0d0;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    #banner.is-visible { display: block; }
+
+    #stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      overflow: auto;
+      scroll-behavior: smooth;
+      padding: 0.4rem 0.15rem 0.5rem;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #hint {
+      max-width: 36rem;
+      margin: 0.4rem auto 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+    #hint ol {
+      margin: 0.65rem 0 0 1.15rem;
+    }
+    #hint li { margin: 0.35rem 0; }
+    #hint strong { color: var(--ink); font-weight: 600; }
+    body.is-running #hint,
+    body.has-lines #hint { display: none; }
+
+    .block {
+      margin: 0 0 0.85em;
+      animation: rise 0.35s ease;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(0.4rem); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .el {
+      display: none;
+      color: var(--muted);
+      font-size: calc(var(--sub-size) * 0.42);
+      line-height: 1.25;
+      font-weight: 500;
+      margin-bottom: 0.15em;
+    }
+    body.show-el .el { display: block; }
+
+    .tr {
+      color: var(--gold);
+      font-size: var(--sub-size);
+      line-height: 1.22;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-wrap: pretty;
+    }
+
+    .tr.is-pending,
+    .tr.is-interim {
+      color: var(--gold-dim);
+      font-weight: 600;
+    }
+    .tr.is-error { color: #ffb4b4; font-weight: 600; }
+
+    #interim { min-height: 1.2em; }
+    #interim:empty { display: none; }
+
+    #controls {
+      flex-shrink: 0;
+      display: grid;
+      gap: 0.55rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--line);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid #333;
+      border-radius: 999px;
+      padding: 0.15rem;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 0.42rem 0.8rem;
+      font-size: 0.86rem;
+      font-weight: 600;
+      min-height: 2.2rem;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--gold);
+      color: #111;
+    }
+
+    .icon-btn {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      padding: 0 0.7rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    #btn-fs { margin-left: auto; font-weight: 600; font-size: 0.86rem; padding: 0.42rem 0.85rem; min-height: 2.5rem; }
+
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      user-select: none;
+      cursor: pointer;
+      min-height: 2.5rem;
+    }
+    .switch input {
+      appearance: none;
+      width: 2.1rem;
+      height: 1.25rem;
+      border-radius: 999px;
+      background: #333;
+      border: 1px solid #444;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .switch input::after {
+      content: "";
+      position: absolute;
+      top: 0.1rem;
+      left: 0.12rem;
+      width: 0.95rem;
+      height: 0.95rem;
+      border-radius: 50%;
+      background: #ddd;
+      transition: transform 0.15s ease;
+    }
+    .switch input:checked { background: var(--gold); border-color: var(--gold); }
+    .switch input:checked::after { transform: translateX(0.78rem); background: #111; }
+    .switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+    #btn-toggle {
+      width: 100%;
+      min-height: 3.4rem;
+      font-size: 1.15rem;
+      font-weight: 750;
+      letter-spacing: 0.01em;
+      background: var(--gold);
+      color: #111;
+      border-color: var(--gold);
+    }
+    body.is-running #btn-toggle {
+      background: #3a1010;
+      color: #ffd0d0;
+      border-color: #6a2020;
+    }
+
+    body.cinema #hint { display: none; }
+    body.cinema header .brand p { display: none; }
+    body.is-running.cinema-hide #controls,
+    body.is-running.cinema-hide header {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(0.3rem);
+    }
+    body.is-running.cinema-hide header { transform: translateY(-0.3rem); }
+    body.is-running.cinema-hide #controls {
+      position: relative;
+      z-index: 0;
+      height: 0;
+      padding: 0;
+      border: 0;
+      overflow: hidden;
+      opacity: 0;
+    }
+
+    @media (orientation: landscape) and (max-height: 520px) {
+      body { padding-top: calc(0.35rem + var(--safe-t)); padding-bottom: calc(0.35rem + var(--safe-b)); }
+      .brand h1 { font-size: 0.95rem; }
+      .brand p { display: none; }
+      #btn-toggle { min-height: 2.8rem; font-size: 1rem; }
+      .block { margin-bottom: 0.5em; }
+    }
+
+    @media (min-width: 800px) {
+      body { padding-left: calc(1.5rem + var(--safe-l)); padding-right: calc(1.5rem + var(--safe-r)); }
+      :root { --sub-size: 2.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Traduction live</h1>
+      <p>Grec → français ou anglais, en sous-titres</p>
+    </div>
+    <div id="status" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Prêt</span>
+    </div>
+  </header>
+
+  <div id="banner" role="alert"></div>
+
+  <main id="stage">
+    <div id="hint">
+      <p>Pendant un discours ou une cérémonie en grec, le micro de ce téléphone ou de cette tablette transcrit les paroles et affiche la traduction en grand.</p>
+      <ol>
+        <li>Placez l’appareil <strong>près de l’orateur</strong>, ou branchez un micro-cravate.</li>
+        <li>Utilisez de préférence <strong>Chrome sur Android</strong>, ou <strong>Safari sur iPhone / iPad</strong> (iOS 14.5 ou plus).</li>
+        <li>Une <strong>connexion Internet</strong> est nécessaire, et il faut autoriser le microphone.</li>
+        <li>La page doit être ouverte en <strong>HTTPS</strong> (ou sur cet appareil en local).</li>
+      </ol>
+    </div>
+    <div id="lines" aria-live="polite"></div>
+    <div id="interim"></div>
+  </main>
+
+  <div id="controls">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Langue de traduction">
+        <button type="button" id="btn-fr" aria-pressed="true">Français</button>
+        <button type="button" id="btn-en" aria-pressed="false">English</button>
+      </div>
+      <button type="button" class="icon-btn" id="btn-minus" aria-label="Réduire le texte">A−</button>
+      <button type="button" class="icon-btn" id="btn-plus" aria-label="Agrandir le texte">A+</button>
+      <button type="button" id="btn-fs">Plein écran</button>
+    </div>
+    <div class="row">
+      <label class="switch">
+        <input type="checkbox" id="chk-el">
+        <span>Afficher aussi le grec</span>
+      </label>
+    </div>
+    <button type="button" id="btn-toggle">Démarrer</button>
+  </div>
+
+  <noscript>
+    <p style="padding:1rem;color:#ffe566">Cette page a besoin de JavaScript pour écouter le micro et afficher la traduction.</p>
+  </noscript>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var stage = document.getElementById('stage');
+    var linesEl = document.getElementById('lines');
+    var interimEl = document.getElementById('interim');
+    var banner = document.getElementById('banner');
+    var statusText = document.getElementById('status-text');
+    var btnToggle = document.getElementById('btn-toggle');
+    var btnFr = document.getElementById('btn-fr');
+    var btnEn = document.getElementById('btn-en');
+    var btnMinus = document.getElementById('btn-minus');
+    var btnPlus = document.getElementById('btn-plus');
+    var btnFs = document.getElementById('btn-fs');
+    var chkEl = document.getElementById('chk-el');
+
+    var MIN_SIZE = 1.15;
+    var MAX_SIZE = 4.4;
+    var SIZE_STEP = 0.25;
+    var MAX_BLOCKS = 3;
+
+    var targetLang = 'fr';
+    var fontSize = 2.15;
+    var wantRun = false;
+    var recognition = null;
+    var restartTimer = null;
+    var hideTimer = null;
+    var wakeLock = null;
+    var blocks = [];
+    var nextId = 1;
+    var lastFinal = '';
+    var lastFinalAt = 0;
+    var translateQueue = Promise.resolve();
+
+    function isSecureContext() {
+      return window.isSecureContext || location.protocol === 'https:' ||
+        location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    }
+
+    function setStatus(text, error) {
+      statusText.textContent = text;
+      document.body.classList.toggle('is-error', !!error);
+    }
+
+    function showBanner(html) {
+      banner.innerHTML = html;
+      banner.classList.add('is-visible');
+    }
+
+    function hideBanner() {
+      banner.classList.remove('is-visible');
+      banner.textContent = '';
+    }
+
+    function applyFontSize() {
+      document.documentElement.style.setProperty('--sub-size', fontSize.toFixed(2) + 'rem');
+    }
+
+    function scrollStage() {
+      stage.scrollTo({ top: stage.scrollHeight, behavior: 'smooth' });
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderBlocks() {
+      linesEl.innerHTML = blocks.map(function (b) {
+        var cls = 'tr';
+        if (b.status === 'pending') cls += ' is-pending';
+        if (b.status === 'error') cls += ' is-error';
+        var tr = b.tr || (b.status === 'pending' ? '…' : '');
+        return '<div class="block" data-id="' + b.id + '">' +
+          '<p class="el" lang="el">' + escapeHtml(b.el) + '</p>' +
+          '<p class="' + cls + '" lang="' + (targetLang === 'en' ? 'en' : 'fr') + '">' +
+          escapeHtml(tr) + '</p></div>';
+      }).join('');
+      document.body.classList.toggle('has-lines', blocks.length > 0);
+      scrollStage();
+    }
+
+    function showInterim(text) {
+      if (!text) {
+        interimEl.innerHTML = '';
+        return;
+      }
+      interimEl.innerHTML =
+        '<div class="block">' +
+          '<p class="el" lang="el">' + escapeHtml(text) + '</p>' +
+          '<p class="tr is-interim">…</p>' +
+        '</div>';
+      scrollStage();
+    }
+
+    function parseMyMemory(data) {
+      if (!data || data.responseStatus !== 200 || !data.responseData) return '';
+      var t = data.responseData.translatedText || '';
+      t = t.replace(/^MYMEMORY WARNING:[\s\S]*?(?:\n|$)/i, '').trim();
+      if (!t || /INVALID LANGUAGE PAIR/i.test(t) || /^QUOTA EXCEEDED/i.test(t)) return '';
+      return t;
+    }
+
+    function parseGoogle(data) {
+      if (!Array.isArray(data) || !Array.isArray(data[0])) return '';
+      return data[0].map(function (part) {
+        return Array.isArray(part) && typeof part[0] === 'string' ? part[0] : '';
+      }).join('').trim();
+    }
+
+    function translate(text) {
+      var tl = targetLang;
+      var q = text.trim();
+      if (!q) return Promise.resolve('');
+
+      var myUrl = 'https://api.mymemory.translated.net/get?q=' +
+        encodeURIComponent(q) + '&langpair=el|' + tl;
+
+      return fetch(myUrl).then(function (res) {
+        if (!res.ok) throw new Error('mymemory-http');
+        return res.json();
+      }).then(function (data) {
+        var t = parseMyMemory(data);
+        if (t) return t;
+        throw new Error('mymemory-empty');
+      }).catch(function () {
+        var gUrl = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=el&tl=' +
+          tl + '&dt=t&q=' + encodeURIComponent(q);
+        return fetch(gUrl).then(function (res) {
+          if (!res.ok) throw new Error('google-http');
+          return res.json();
+        }).then(function (data) {
+          var t = parseGoogle(data);
+          if (t) return t;
+          throw new Error('google-empty');
+        });
+      });
+    }
+
+    function enqueueFinal(text) {
+      var now = Date.now();
+      if (text === lastFinal && now - lastFinalAt < 2500) return;
+      lastFinal = text;
+      lastFinalAt = now;
+
+      var block = { id: nextId++, el: text, tr: '', status: 'pending' };
+      blocks.push(block);
+      if (blocks.length > MAX_BLOCKS) blocks = blocks.slice(-MAX_BLOCKS);
+      renderBlocks();
+
+      translateQueue = translateQueue.then(function () {
+        return translate(text);
+      }).then(function (tr) {
+        block.tr = tr;
+        block.status = 'ok';
+        renderBlocks();
+      }).catch(function () {
+        block.tr = text;
+        block.status = 'error';
+        renderBlocks();
+        setStatus('Traduction indisponible, le grec est affiché', true);
+      });
+    }
+
+    function onResult(event) {
+      var interim = '';
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var piece = (event.results[i][0].transcript || '').trim();
+        if (!piece) continue;
+        if (event.results[i].isFinal) enqueueFinal(piece);
+        else interim += (interim ? ' ' : '') + piece;
+      }
+      showInterim(interim);
+    }
+
+    function fatalError(message) {
+      wantRun = false;
+      clearTimeout(restartTimer);
+      stopRecognition();
+      releaseWakeLock();
+      document.body.classList.remove('is-running', 'cinema-hide');
+      btnToggle.textContent = 'Démarrer';
+      setStatus(message, true);
+      showBanner(escapeHtml(message));
+    }
+
+    function onError(event) {
+      var err = event.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        fatalError('L’accès au microphone a été refusé. Autorisez-le dans les réglages du navigateur, puis réessayez.');
+        return;
+      }
+      if (err === 'audio-capture') {
+        fatalError('Aucun microphone n’a été détecté. Vérifiez le micro ou le casque branché.');
+        return;
+      }
+      if (err === 'network') {
+        setStatus('La reconnaissance vocale a besoin d’Internet', true);
+        return;
+      }
+      // no-speech, aborted, etc. : onend relance si besoin
+    }
+
+    function scheduleRestart() {
+      if (!wantRun) return;
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(function () {
+        if (!wantRun || !recognition) return;
+        try {
+          recognition.start();
+        } catch (e) {
+          // déjà en cours
+        }
+      }, 280);
+    }
+
+    function startRecognition() {
+      if (!recognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'el-GR';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = onResult;
+        recognition.onerror = onError;
+        recognition.onend = scheduleRestart;
+        recognition.onstart = function () {
+          if (wantRun) {
+            hideBanner();
+            setStatus('Écoute du grec…', false);
+          }
+        };
+      }
+      try {
+        recognition.start();
+      } catch (e) {
+        // InvalidStateError si déjà démarré
+      }
+    }
+
+    function stopRecognition() {
+      if (!recognition) return;
+      try {
+        recognition.onend = null;
+        recognition.stop();
+      } catch (e) { /* ignore */ }
+      recognition.onend = scheduleRestart;
+    }
+
+    function requestWakeLock() {
+      if (!navigator.wakeLock) return Promise.resolve();
+      return navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock;
+        wakeLock.addEventListener('release', function () {
+          if (wantRun && document.visibilityState === 'visible') requestWakeLock();
+        });
+      }).catch(function () { /* non pris en charge ou refusé */ });
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(function () {});
+        wakeLock = null;
+      }
+    }
+
+    function scheduleHideControls() {
+      clearTimeout(hideTimer);
+      document.body.classList.remove('cinema-hide');
+      if (!wantRun) return;
+      hideTimer = setTimeout(function () {
+        if (wantRun) document.body.classList.add('cinema-hide');
+      }, 4500);
+    }
+
+    function start() {
+      hideBanner();
+      wantRun = true;
+      document.body.classList.add('is-running');
+      btnToggle.textContent = 'Arrêter';
+      setStatus('Écoute du grec…', false);
+      startRecognition();
+      requestWakeLock();
+      scheduleHideControls();
+    }
+
+    function stop() {
+      wantRun = false;
+      clearTimeout(restartTimer);
+      clearTimeout(hideTimer);
+      stopRecognition();
+      releaseWakeLock();
+      showInterim('');
+      document.body.classList.remove('is-running', 'cinema-hide');
+      btnToggle.textContent = 'Démarrer';
+      setStatus('Prêt', false);
+    }
+
+    function toggle() {
+      if (wantRun) stop();
+      else start();
+    }
+
+    function setLang(lang) {
+      targetLang = lang;
+      btnFr.setAttribute('aria-pressed', lang === 'fr' ? 'true' : 'false');
+      btnEn.setAttribute('aria-pressed', lang === 'en' ? 'true' : 'false');
+    }
+
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function toggleFullscreen() {
+      if (isFullscreen()) {
+        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) exit.call(document);
+        return;
+      }
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el)).catch(function () {
+          document.body.classList.toggle('cinema');
+          updateFsLabel();
+        });
+      } else {
+        document.body.classList.toggle('cinema');
+        updateFsLabel();
+      }
+    }
+
+    function updateFsLabel() {
+      var on = isFullscreen() || document.body.classList.contains('cinema');
+      btnFs.textContent = on ? 'Quitter' : 'Plein écran';
+      btnFs.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    btnToggle.addEventListener('click', toggle);
+    btnFr.addEventListener('click', function () { setLang('fr'); });
+    btnEn.addEventListener('click', function () { setLang('en'); });
+    btnMinus.addEventListener('click', function () {
+      fontSize = Math.max(MIN_SIZE, Math.round((fontSize - SIZE_STEP) * 100) / 100);
+      applyFontSize();
+    });
+    btnPlus.addEventListener('click', function () {
+      fontSize = Math.min(MAX_SIZE, Math.round((fontSize + SIZE_STEP) * 100) / 100);
+      applyFontSize();
+    });
+    btnFs.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', updateFsLabel);
+    document.addEventListener('webkitfullscreenchange', updateFsLabel);
+    chkEl.addEventListener('change', function () {
+      document.body.classList.toggle('show-el', chkEl.checked);
+    });
+
+    stage.addEventListener('click', function () {
+      if (wantRun) scheduleHideControls();
+    });
+    document.addEventListener('touchstart', function () {
+      if (wantRun) scheduleHideControls();
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && wantRun) requestWakeLock();
+    });
+
+    window.addEventListener('online', function () {
+      if (wantRun) setStatus('Écoute du grec…', false);
+    });
+    window.addEventListener('offline', function () {
+      setStatus('Pas de connexion Internet', true);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wantRun) {
+        document.body.classList.remove('cinema-hide');
+        scheduleHideControls();
+      }
+    });
+
+    applyFontSize();
+    updateFsLabel();
+
+    if (!SpeechRecognition) {
+      btnToggle.disabled = true;
+      showBanner('Ce navigateur ne gère pas la reconnaissance vocale. Ouvrez cette page dans <strong>Chrome sur Android</strong>, ou dans <strong>Safari sur iPhone / iPad</strong> (iOS 14.5 ou plus).');
+      setStatus('Navigateur non compatible', true);
+    } else if (!isSecureContext()) {
+      btnToggle.disabled = true;
+      showBanner('Le microphone n’est autorisé que sur une page en HTTPS, ou en local. Hébergez ce fichier sur GitHub Pages ou Netlify Drop, puis rouvrez le lien sécurisé.');
+      setStatus('HTTPS requis', true);
+    }
+  })();
+  </script>
+</body>
+</html>
