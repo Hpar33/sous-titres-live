@@ -332,6 +332,9 @@
       body { padding-left: calc(1.5rem + var(--safe-l)); padding-right: calc(1.5rem + var(--safe-r)); }
       :root { --sub-size: 2.6rem; }
     }
+    .modes { margin: 1.1rem 0 0; padding: 0.8rem; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--panel); font-size: 0.95rem; color: var(--muted); }
+    .modes strong { color: var(--gold); }
+    .modes a { display: inline-block; margin-top: 0.4rem; color: #000; background: var(--gold); text-decoration: none; font-weight: 700; padding: 0.5rem 1rem; border-radius: 999px; }
   </style>
 </head>
 <body>
@@ -357,6 +360,10 @@
         <li>Une <strong>connexion Internet</strong> est nécessaire, et il faut autoriser le microphone.</li>
         <li>La page doit être ouverte en <strong>HTTPS</strong> (ou sur cet appareil en local).</li>
       </ol>
+    <div class="modes">
+      <p><strong>Salle avec sono et public&nbsp;?</strong> Le public suit les sous-titres sur son propre téléphone en scannant un QR code.</p>
+      <a href="orateur.html">Page orateur (QR code)</a>
+    </div>
     </div>
     <div id="lines" aria-live="polite"></div>
     <div id="interim"></div>

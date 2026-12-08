@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Page orateur — Sous-titres en direct</title>
+  <style>
+    :root { --bg:#000; --ink:#fff8e7; --gold:#ffe566; --muted:#b8b3a6; --line:#2a2a2a; --danger:#ff5a5a; --ok:#5ee0a0; --panel:#121212; --btn:#1c1c1c; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+    body { padding: 0.8rem; max-width: 62rem; margin: 0 auto; line-height: 1.4; }
+    h1 { font-size: 1.25rem; color: var(--gold); }
+    h2 { font-size: 1rem; color: var(--gold); margin-bottom: 0.4rem; }
+    a { color: var(--gold); }
+    button { font: inherit; color: inherit; background: var(--btn); border: 1px solid #333; border-radius: 999px; padding: 0.55rem 1.1rem; cursor: pointer; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
+    #status { display: flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; color: var(--muted); }
+    .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #666; }
+    body.is-running .dot { background: var(--ok); animation: pulse 1.6s infinite; }
+    body.is-error .dot { background: var(--danger); animation: none; }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; padding: 0.9rem; margin-bottom: 0.8rem; }
+    .grid { display: grid; gap: 0.8rem; grid-template-columns: 1fr; }
+    @media (min-width: 820px) { .grid { grid-template-columns: minmax(18rem, 26rem) 1fr; align-items: start; } }
+    #qr-wrap { background: #fff; border-radius: 0.8rem; padding: 0.9rem; display: flex; justify-content: center; }
+    #qr-wrap svg { width: min(100%, 22rem); height: auto; display: block; }
+    #qr-fallback { color: #000; padding: 1rem; text-align: center; }
+    #link { word-break: break-all; font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    #btn-toggle { width: 100%; min-height: 3.6rem; font-size: 1.3rem; font-weight: 700; background: var(--gold); color: #000; border: 0; margin-bottom: 0.6rem; }
+    body.is-running #btn-toggle { background: #7a1f1f; color: #fff; }
+    #banner { display: none; background: #3a1111; border: 1px solid #6a2020; color: #ffd0d0; border-radius: 0.8rem; padding: 0.7rem; margin-bottom: 0.8rem; }
+    #banner.is-visible { display: block; }
+    #interim { min-height: 2.6rem; color: var(--muted); font-style: italic; font-size: 1.1rem; margin-bottom: 0.5rem; }
+    .item { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+    .item p { margin: 0.1rem 0; }
+    .item .el { color: var(--muted); font-size: 0.9rem; }
+    .item .fr { color: var(--gold); font-size: 1.15rem; }
+    .item .en { color: #9fd8ff; font-size: 1.15rem; }
+    .item .tag { font-size: 0.7rem; color: var(--muted); margin-right: 0.35rem; }
+    .stats { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+    .tip ul { padding-left: 1.2rem; }
+    .tip li { margin: 0.25rem 0; }
+    small, .small { font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Page orateur — sous-titres en direct</h1>
+    <div id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="status-text">Prêt</span></div>
+  </header>
+
+  <div id="banner" role="alert"></div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-qr">
+      <h2 id="h-qr">1. Le public scanne ce QR code</h2>
+      <div id="qr-wrap"><div id="qr-fallback">Création du QR code…</div></div>
+      <p id="link"></p>
+      <div class="row">
+        <button type="button" id="btn-copy">Copier le lien</button>
+        <button type="button" id="btn-open">Ouvrir la page du public</button>
+        <button type="button" id="btn-new">Nouvelle session</button>
+      </div>
+      <p class="small" style="margin-top:0.5rem">Le QR code reste le même si vous rechargez cette page. « Nouvelle session » en crée un autre (l’ancien ne marchera plus).</p>
+    </section>
+
+    <div>
+      <section class="panel" aria-labelledby="h-go">
+        <h2 id="h-go">2. Démarrer l’écoute</h2>
+        <button type="button" id="btn-toggle">Démarrer</button>
+        <div class="row">
+          <button type="button" id="btn-test">Envoyer un test au public</button>
+        </div>
+        <div class="stats">
+          <span>Phrases : <b id="st-phrases">0</b></span>
+          <span>Messages envoyés : <b id="st-sent">0</b></span>
+          <span>Quota restant : <b id="st-quota">?</b></span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-prev">
+        <h2 id="h-prev">Aperçu en direct</h2>
+        <div id="interim" lang="el"></div>
+        <div id="items"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel tip" aria-labelledby="h-tip">
+    <h2 id="h-tip">Astuce : le son à donner à cet appareil</h2>
+    <ul>
+      <li>Le mieux : branchez l’appareil sur la <strong>sortie de la table de mixage ou de l’ampli</strong> (sortie casque ou sortie ligne), avec un adaptateur jack → USB-C (Android) ou jack → Lightning (iPhone) <em>qui comporte une entrée micro / ligne</em> (un simple adaptateur « casque » ne suffit pas toujours).</li>
+      <li>Sinon, posez l’appareil <strong>près d’une enceinte</strong> ou près de l’orateur, micro dégagé.</li>
+      <li>Utilisez <strong>Chrome</strong> sur Android ou sur ordinateur (Safari sur iPhone ne convient pas à cette page).</li>
+      <li>L’appareil doit rester <strong>allumé, écran déverrouillé, avec Internet</strong>, et cette page au premier plan.</li>
+      <li>Faites un essai avec <em>« Envoyer un test au public »</em> et un téléphone de test avant la cérémonie.</li>
+    </ul>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // ===== Réglages du relais (ntfy.sh, gratuit, sans compte) =====
+    var RELAY = 'https://ntfy.sh';
+    var MAX_BODY = 3400;        // octets, la limite ntfy est 4096
+    var MAX_CHUNK = 400;        // caractères grecs par requête de traduction (MyMemory : 500 max)
+    var STORE_KEY = 'stl_session';
+
+    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var $ = function (id) { return document.getElementById(id); };
+    var statusText = $('status-text'), banner = $('banner'), btnToggle = $('btn-toggle');
+
+    var sessionId = '';
+    var topic = '';
+    var wantRun = false, recognition = null, restartTimer = null, wakeLock = null;
+    var lastFinal = '', lastFinalAt = 0;
+    var phrases = 0, sent = 0, quota = null;
+    var outbox = [];            // éléments traduits, prêts à être envoyés
+    var flushTimer = null, lastPublishAt = 0, backoffUntil = 0, seq = 0;
+    var chain = Promise.resolve();
+    var myMemoryOffUntil = 0;
+    var recent = [];
+
+    // ---------- utilitaires ----------
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function setStatus(t, err) { statusText.textContent = t; document.body.classList.toggle('is-error', !!err); }
+    function showBanner(t) { banner.textContent = t; banner.classList.add('is-visible'); }
+    function hideBanner() { banner.classList.remove('is-visible'); banner.textContent = ''; }
+    function bytes(s) { return new TextEncoder().encode(s).length; }
+
+    function newId() {
+      var a = new Uint8Array(12), s = '', alpha = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      for (var i = 0; i < a.length; i++) s += alpha[a[i] % alpha.length];
+      return s;
+    }
+
+    function audienceUrl() {
+      return new URL('public.html?s=' + sessionId, location.href).href;
+    }
+
+    // ---------- session + QR ----------
+    function loadSession(forceNew) {
+      var id = '';
+      try { id = forceNew ? '' : (localStorage.getItem(STORE_KEY) || ''); } catch (e) {}
+      if (!/^[a-z0-9]{12}$/.test(id)) id = newId();
+      try { localStorage.setItem(STORE_KEY, id); } catch (e) {}
+      sessionId = id;
+      topic = 'soustitres-' + id;
+      renderQr();
+    }
+
+    function renderQr() {
+      var url = audienceUrl();
+      $('link').textContent = url;
+      var wrap = $('qr-wrap');
+      try {
+        var qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        wrap.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        var svg = wrap.querySelector('svg');
+        if (svg) svg.setAttribute('role', 'img'), svg.setAttribute('aria-label', 'QR code vers la page du public');
+      } catch (e) {
+        wrap.innerHTML = '<div id="qr-fallback">QR code indisponible (Internet requis pour le charger). Donnez ce lien au public :<br><b>' + esc(url) + '</b></div>';
+      }
+    }
+
+    // ---------- traduction (MyMemory, puis Google gtx) ----------
+    function parseMyMemory(d) {
+      if (!d || d.responseStatus !== 200 || !d.responseData) return '';
+      var t = (d.responseData.translatedText || '').replace(/^MYMEMORY WARNING:[\s\S]*?(?:\n|$)/i, '').trim();
+      if (!t || /INVALID LANGUAGE PAIR/i.test(t) || /QUOTA EXCEEDED/i.test(t)) return '';
+      return t;
+    }
+    function parseGoogle(d) {
+      if (!Array.isArray(d) || !Array.isArray(d[0])) return '';
+      return d[0].map(function (p) { return Array.isArray(p) && typeof p[0] === 'string' ? p[0] : ''; }).join('').trim();
+    }
+    function translateOne(q, tl) {
+      var viaGoogle = function () {
+        return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=el&tl=' + tl + '&dt=t&q=' + encodeURIComponent(q))
+          .then(function (r) { if (!r.ok) throw new Error('g'); return r.json(); })
+          .then(function (d) { var t = parseGoogle(d); if (!t) throw new Error('g'); return t; });
+      };
+      if (Date.now() < myMemoryOffUntil) return viaGoogle();
+      return fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=el|' + tl)
+        .then(function (r) { if (!r.ok) throw new Error('mm'); return r.json(); })
+        .then(function (d) { var t = parseMyMemory(d); if (!t) throw new Error('mm'); return t; })
+        .catch(function () {
+          myMemoryOffUntil = Date.now() + 10 * 60 * 1000; // quota atteint ou panne : Google directement pendant 10 min
+          return viaGoogle();
+        });
+    }
+    function splitText(t) {
+      var out = [];
+      while (t.length > MAX_CHUNK) {
+        var cut = Math.max(t.lastIndexOf('. ', MAX_CHUNK), t.lastIndexOf(', ', MAX_CHUNK), t.lastIndexOf(' ', MAX_CHUNK));
+        if (cut < MAX_CHUNK / 3) cut = MAX_CHUNK;
+        out.push(t.slice(0, cut + 1).trim());
+        t = t.slice(cut + 1).trim();
+      }
+      if (t) out.push(t);
+      return out;
+    }
+    function translate(text, tl) {
+      var parts = splitText(text);
+      return Promise.all(parts.map(function (p) { return translateOne(p, tl).catch(function () { return ''; }); }))
+        .then(function (r) { return r.join(' ').trim(); });
+    }
+
+    // ---------- publication ntfy ----------
+    function refreshQuota() {
+      fetch(RELAY + '/v1/account').then(function (r) { return r.json(); }).then(function (a) {
+        if (a && a.stats && typeof a.stats.messages_remaining === 'number') { quota = a.stats.messages_remaining; showStats(); }
+      }).catch(function () {});
+    }
+    function showStats() {
+      $('st-phrases').textContent = phrases;
+      $('st-sent').textContent = sent;
+      $('st-quota').textContent = quota === null ? '?' : quota;
+    }
+    function minGap() {
+      // espace les envois quand le quota anonyme (250 messages par adresse IP) s'épuise
+      if (quota !== null && quota < 40) return 15000;
+      if (quota !== null && quota < 100) return 9000;
+      return 5000;
+    }
+    function post(payload) {
+      return fetch(RELAY + '/' + topic, { method: 'POST', body: JSON.stringify(payload) });
+    }
+    function scheduleFlush() {
+      if (flushTimer || !outbox.length) return;
+      var wait = Math.max(0, lastPublishAt + minGap() - Date.now(), backoffUntil - Date.now());
+      flushTimer = setTimeout(flush, wait);
+    }
+    function takeBatch() {
+      var batch = [];
+      while (outbox.length) {
+        var trial = { v: 1, i: batch.concat([outbox[0]]) };
+        if (batch.length && bytes(JSON.stringify(trial)) > MAX_BODY) break;
+        batch.push(outbox.shift());
+      }
+      return batch;
+    }
+    function flush() {
+      flushTimer = null;
+      if (!outbox.length) return;
+      var batch = takeBatch();
+      lastPublishAt = Date.now();
+      post({ v: 1, n: ++seq, i: batch }).then(function (r) {
+        if (r.status === 429) throw new Error('429');
+        if (!r.ok) throw new Error('http' + r.status);
+        sent++; if (quota !== null) quota = Math.max(0, quota - 1);
+        showStats();
+        if (wantRun) setStatus('Écoute du grec… (public servi)', false);
+      }).catch(function (e) {
+        outbox = batch.concat(outbox); // on réessaie plus tard, rien n'est perdu
+        if (String(e.message) === '429') {
+          backoffUntil = Date.now() + 30000;
+          showBanner('Limite du relais gratuit atteinte (250 messages par adresse IP). Changez de réseau (Wi-Fi ↔ données mobiles) pour repartir de zéro.');
+          setStatus('Relais limité, nouvel essai…', true);
+        } else {
+          backoffUntil = Date.now() + 5000;
+          setStatus('Envoi au public impossible, nouvel essai…', true);
+        }
+      }).then(function () { scheduleFlush(); });
+    }
+    function control(c) { // 'start' | 'stop'
+      post({ v: 1, c: c }).then(function (r) { if (r.ok) { sent++; if (quota !== null) quota--; showStats(); } }).catch(function () {});
+    }
+
+    // ---------- traitement d'une phrase définitive ----------
+    function renderItems() {
+      $('items').innerHTML = recent.map(function (it) {
+        return '<div class="item"><p class="el" lang="el">' + esc(it.el) + '</p>' +
+          '<p class="fr" lang="fr"><span class="tag">FR</span>' + esc(it.fr || '…') + '</p>' +
+          '<p class="en" lang="en"><span class="tag">EN</span>' + esc(it.en || '…') + '</p></div>';
+      }).join('');
+    }
+    function handlePhrase(text) {
+      phrases++; showStats();
+      var item = { el: text, fr: '', en: '' };
+      recent.unshift(item); recent = recent.slice(0, 5); renderItems();
+      // l'ordre est garanti par la chaîne, les deux langues sont traduites en parallèle
+      chain = chain.then(function () {
+        return Promise.all([translate(text, 'fr'), translate(text, 'en')]);
+      }).then(function (r) {
+        item.fr = r[0]; item.en = r[1];
+        renderItems();
+        if (!item.fr && !item.en) { setStatus('Traduction indisponible', true); return; }
+        outbox.push({ el: item.el, fr: item.fr || item.el, en: item.en || item.el });
+        scheduleFlush();
+      });
+    }
+
+    // ---------- reconnaissance vocale ----------
+    function onFinal(text) {
+      var now = Date.now();
+      if (text === lastFinal && now - lastFinalAt < 3000) return;
+      // Android renvoie parfois le texte cumulé : on ne garde que la suite
+      if (lastFinal.length > 10 && now - lastFinalAt < 10000 && text.indexOf(lastFinal) === 0) {
+        var rest = text.slice(lastFinal.length).trim();
+        lastFinal = text; lastFinalAt = now;
+        if (!rest) return;
+        text = rest;
+      } else { lastFinal = text; lastFinalAt = now; }
+      handlePhrase(text);
+    }
+    function onResult(ev) {
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var piece = (ev.results[i][0].transcript || '').trim();
+        if (!piece) continue;
+        if (ev.results[i].isFinal) onFinal(piece); else interim += (interim ? ' ' : '') + piece;
+      }
+      $('interim').textContent = interim;
+    }
+    function fatal(msg) {
+      wantRun = false; clearTimeout(restartTimer); stopRecognition(); releaseWakeLock();
+      document.body.classList.remove('is-running'); btnToggle.textContent = 'Démarrer';
+      setStatus(msg, true); showBanner(msg);
+    }
+    function onError(ev) {
+      var e = ev.error;
+      if (e === 'not-allowed' || e === 'service-not-allowed') fatal('Accès au micro refusé. Autorisez-le dans les réglages du navigateur, puis réessayez.');
+      else if (e === 'audio-capture') fatal('Aucun micro détecté. Vérifiez le câble ou l’adaptateur branché sur l’appareil.');
+      else if (e === 'network') setStatus('La reconnaissance vocale a besoin d’Internet', true);
+    }
+    function scheduleRestart() {
+      if (!wantRun) return;
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(function () {
+        if (!wantRun || !recognition) return;
+        try { recognition.start(); } catch (e) {}
+      }, 280);
+    }
+    function startRecognition() {
+      if (!recognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'el-GR';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = onResult;
+        recognition.onerror = onError;
+        recognition.onend = scheduleRestart;
+        recognition.onstart = function () { lastFinal = ''; if (wantRun) { hideBanner(); setStatus('Écoute du grec…', false); } };
+      }
+      try { recognition.start(); } catch (e) {}
+    }
+    function stopRecognition() {
+      if (!recognition) return;
+      try { recognition.onend = null; recognition.stop(); } catch (e) {}
+      recognition.onend = scheduleRestart;
+    }
+    function requestWakeLock() {
+      if (!navigator.wakeLock) return Promise.resolve();
+      return navigator.wakeLock.request('screen').then(function (l) {
+        wakeLock = l;
+        l.addEventListener('release', function () { if (wantRun && document.visibilityState === 'visible') requestWakeLock(); });
+      }).catch(function () {});
+    }
+    function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+
+    function start() {
+      if (!SpeechRecognition) { fatal('Ce navigateur ne gère pas la reconnaissance vocale. Utilisez Chrome sur Android ou sur ordinateur.'); return; }
+      hideBanner();
+      wantRun = true;
+      document.body.classList.add('is-running');
+      btnToggle.textContent = 'Arrêter';
+      setStatus('Écoute du grec…', false);
+      startRecognition(); requestWakeLock(); refreshQuota(); control('start');
+    }
+    function stop() {
+      wantRun = false; clearTimeout(restartTimer); stopRecognition(); releaseWakeLock();
+      $('interim').textContent = '';
+      document.body.classList.remove('is-running'); btnToggle.textContent = 'Démarrer';
+      setStatus('Arrêté', false);
+      control('stop');
+    }
+
+    // ---------- boutons ----------
+    btnToggle.addEventListener('click', function () { if (wantRun) stop(); else start(); });
+    $('btn-copy').addEventListener('click', function () {
+      var u = audienceUrl(), b = $('btn-copy');
+      (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { b.textContent = 'Lien copié ✓'; }, function () { b.textContent = 'Copiez le lien à la main'; });
+      setTimeout(function () { b.textContent = 'Copier le lien'; }, 2000);
+    });
+    $('btn-open').addEventListener('click', function () { window.open(audienceUrl(), '_blank'); });
+    $('btn-new').addEventListener('click', function () {
+      if (confirm('Créer une nouvelle session ? L’ancien QR code ne fonctionnera plus.')) { loadSession(true); recent = []; renderItems(); phrases = 0; showStats(); }
+    });
+    $('btn-test').addEventListener('click', function () { handlePhrase('Αγαπητοί φίλοι, καλώς ήρθατε στη σημερινή τελετή.'); });
+    document.addEventListener('visibilitychange', function () { if (wantRun && document.visibilityState === 'visible') { requestWakeLock(); startRecognition(); } });
+    window.addEventListener('online', function () { if (wantRun) { setStatus('Connexion rétablie', false); scheduleFlush(); startRecognition(); } });
+    window.addEventListener('offline', function () { if (wantRun) setStatus('Hors ligne : Internet est nécessaire', true); });
+
+    // pour les tests automatiques
+    window.__stl = { handlePhrase: handlePhrase, flush: flush, get topic() { return topic; }, get sessionId() { return sessionId; }, get outbox() { return outbox; } };
+
+    if (!SpeechRecognition) showBanner('Ce navigateur ne gère pas la reconnaissance vocale : utilisez Chrome sur Android ou sur ordinateur. (Le QR code et le bouton de test fonctionnent quand même.)');
+    loadSession(false);
+    refreshQuota();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Sous-titres en direct</title>
+  <style>
+    :root { --bg:#000; --ink:#fff8e7; --gold:#ffe566; --muted:#8d887c; --line:#2a2a2a; --danger:#ff5a5a; --ok:#5ee0a0; --btn:#1c1c1c; --size:1.9rem;
+      --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+    body { display: flex; flex-direction: column; height: 100dvh; padding: calc(0.6rem + var(--safe-t)) 0.8rem calc(0.6rem + var(--safe-b)); overflow: hidden; }
+    button { font: inherit; color: inherit; background: var(--btn); border: 1px solid #333; border-radius: 999px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+
+    /* choix de la langue */
+    #choose { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1rem; text-align: center; max-width: 34rem; width: 100%; margin: 0 auto; }
+    #choose h1 { font-size: 1.5rem; color: var(--gold); }
+    #choose p { color: var(--muted); }
+    .big { min-height: 5.5rem; font-size: 2rem; font-weight: 700; background: var(--gold); color: #000; border: 0; border-radius: 1.4rem; }
+    .big.alt { background: #fff; }
+
+    /* sous-titres */
+    header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+    #status { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); min-width: 0; }
+    #status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #666; }
+    body.live .dot { background: var(--ok); }
+    body.bad .dot { background: var(--danger); }
+    .tools { display: flex; gap: 0.35rem; flex: none; }
+    .tools button { min-width: 2.6rem; min-height: 2.6rem; padding: 0 0.7rem; font-size: 0.95rem; }
+    #stage { flex: 1; overflow-y: auto; padding: 0.6rem 0 0.3rem; scroll-behavior: smooth; overscroll-behavior: contain; }
+    #stage::before { content: ""; display: block; min-height: 30vh; } /* garde le texte le plus récent vers le bas */
+    .line { margin: 0 0 0.75em; font-size: var(--size); line-height: 1.28; font-weight: 600; color: #cfc9b6; overflow-wrap: anywhere; }
+    .line.new { color: var(--gold); }
+    .line .el { display: block; font-size: 0.6em; font-weight: 400; color: var(--muted); }
+    .sys { color: var(--muted); font-size: 1rem; font-weight: 400; text-align: center; margin: 1em 0; }
+    #jump { position: fixed; right: 0.9rem; bottom: calc(1rem + var(--safe-b)); background: var(--gold); color: #000; border: 0; padding: 0.6rem 1rem; font-weight: 700; box-shadow: 0 2px 10px #000; }
+    @media (min-width: 800px) { :root { --size: 2.6rem; } body { padding-left: 2rem; padding-right: 2rem; } }
+  </style>
+</head>
+<body>
+  <section id="choose" hidden>
+    <h1>Sous-titres en direct</h1>
+    <p>Le discours est en grec. Choisissez votre langue&nbsp;:<br><span lang="en">The speech is in Greek. Choose your language:</span></p>
+    <button type="button" class="big" id="pick-fr" lang="fr">Français</button>
+    <button type="button" class="big alt" id="pick-en" lang="en">English</button>
+  </section>
+
+  <section id="invalid" hidden style="margin:auto;text-align:center;max-width:30rem">
+    <h1 style="color:var(--gold);margin-bottom:0.6rem">Lien incomplet</h1>
+    <p style="color:var(--muted)">Scannez à nouveau le QR code affiché dans la salle.<br><span lang="en">Please scan the QR code shown in the room again.</span></p>
+  </section>
+
+  <section id="view" hidden style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <header>
+      <div id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="status-text">Connexion…</span></div>
+      <div class="tools">
+        <button type="button" id="btn-lang" aria-label="Changer de langue">EN</button>
+        <button type="button" id="btn-minus" aria-label="Réduire le texte">A−</button>
+        <button type="button" id="btn-plus" aria-label="Agrandir le texte">A+</button>
+        <button type="button" id="btn-el" aria-pressed="false" aria-label="Afficher aussi le grec">Ελ</button>
+      </div>
+    </header>
+    <main id="stage" aria-live="polite"><div id="lines"></div></main>
+    <button type="button" id="jump" hidden>↓ Dernières lignes</button>
+  </section>
+
+  <script>
+  (function () {
+    'use strict';
+    var RELAY = 'https://ntfy.sh';
+    var HISTORY_LINES = 12;     // lignes affichées à l'arrivée
+    var MAX_LINES = 300;
+    var $ = function (id) { return document.getElementById(id); };
+
+    var params = new URLSearchParams(location.search);
+    var sid = (params.get('s') || '').toLowerCase();
+    var topic = 'soustitres-' + sid;
+    var lang = params.get('l') === 'en' ? 'en' : (params.get('l') === 'fr' ? 'fr' : '');
+    var size = 1.9, showEl = false;
+    var lines = [];             // { id, el, fr, en }
+    var seen = {};
+    var lastId = '', lastTime = 0, es = null, retry = 0, retryTimer = null, watchdog = null, wakeLock = null;
+    var stick = true;
+
+    var T = {
+      fr: { wait: 'En attente de l’orateur…', conn: 'Connexion…', live: 'En direct', recon: 'Reconnexion…', stop: 'L’orateur a fait une pause', start: 'Sous-titres en direct', jump: '↓ Dernières lignes', other: 'EN' },
+      en: { wait: 'Waiting for the speaker…', conn: 'Connecting…', live: 'Live', recon: 'Reconnecting…', stop: 'The speaker paused', start: 'Live subtitles', jump: '↓ Latest lines', other: 'FR' }
+    };
+
+    function setStatus(key, cls) {
+      var t = T[lang || 'fr'];
+      $('status-text').textContent = t[key] || key;
+      document.body.classList.toggle('live', cls === 'live');
+      document.body.classList.toggle('bad', cls === 'bad');
+    }
+
+    // ---------- affichage ----------
+    function render() {
+      var box = $('lines');
+      box.textContent = '';
+      var last = lines.length - 1;
+      lines.forEach(function (l, i) {
+        var p = document.createElement('p');
+        p.className = 'line' + (i >= last - 1 ? ' new' : '');
+        p.lang = lang;
+        if (showEl) { var g = document.createElement('span'); g.className = 'el'; g.lang = 'el'; g.textContent = l.el; p.appendChild(g); }
+        p.appendChild(document.createTextNode(l[lang] || l.fr || l.el));
+        box.appendChild(p);
+      });
+      if (!lines.length) {
+        var s = document.createElement('p'); s.className = 'sys'; s.textContent = T[lang || 'fr'].wait; box.appendChild(s);
+      }
+      if (stick) toBottom(false);
+    }
+    function toBottom(smooth) {
+      var st = $('stage');
+      st.style.scrollBehavior = smooth ? 'smooth' : 'auto';
+      st.scrollTop = st.scrollHeight;
+      $('jump').hidden = true;
+    }
+    function applyLang() {
+      document.documentElement.lang = lang;
+      $('btn-lang').textContent = T[lang].other;
+      $('jump').textContent = T[lang].jump;
+      document.title = T[lang].start;
+      render();
+    }
+
+    // ---------- réception ----------
+    function handleEvent(ev, live) {
+      if (!ev || ev.event !== 'message' || !ev.message) return;
+      if (ev.id) { if (seen[ev.id]) return; seen[ev.id] = 1; lastId = ev.id; }
+      if (ev.time) lastTime = Math.max(lastTime, ev.time);
+      var m;
+      try { m = JSON.parse(ev.message); } catch (e) { return; }
+      if (!m || m.v !== 1) return;
+      if (m.c === 'stop') { if (live) setStatus('stop', 'live'); return; }
+      if (m.c === 'start') { if (live) setStatus('live', 'live'); return; }
+      if (!Array.isArray(m.i)) return;
+      m.i.forEach(function (it) {
+        if (!it) return;
+        lines.push({ el: String(it.el || ''), fr: String(it.fr || ''), en: String(it.en || '') });
+      });
+      if (lines.length > MAX_LINES) lines = lines.slice(-MAX_LINES);
+      if (live) setStatus('live', 'live');
+      render();
+    }
+
+    function fetchHistory() {
+      return fetch(RELAY + '/' + topic + '/json?poll=1&since=45m').then(function (r) {
+        if (!r.ok) throw new Error('http');
+        return r.text();
+      }).then(function (txt) {
+        var evs = [];
+        txt.split('\n').forEach(function (l) { if (l.trim()) { try { evs.push(JSON.parse(l)); } catch (e) {} } });
+        evs.forEach(function (e) { handleEvent(e, false); });
+        // à l'arrivée, on ne garde que les dernières lignes
+        if (lines.length > HISTORY_LINES) lines = lines.slice(-HISTORY_LINES);
+        render();
+      });
+    }
+
+    function connect() {
+      clearTimeout(retryTimer); clearTimeout(watchdog);
+      if (es) { try { es.close(); } catch (e) {} es = null; }
+      var since = lastId || (lastTime ? String(lastTime) : String(Math.floor(Date.now() / 1000) - 5));
+      es = new EventSource(RELAY + '/' + topic + '/sse?since=' + encodeURIComponent(since));
+      setStatus(retry ? 'recon' : 'conn', '');
+      var arm = function () {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(function () { reconnect(); }, 100000); // ntfy envoie un signal de vie environ chaque minute
+      };
+      es.addEventListener('open', function () { retry = 0; setStatus(lines.length ? 'live' : 'wait', lines.length ? 'live' : 'live'); arm(); });
+      es.addEventListener('keepalive', arm);
+      es.addEventListener('message', function (e) { arm(); try { handleEvent(JSON.parse(e.data), true); } catch (err) {} });
+      es.onerror = function () { reconnect(); };
+      arm();
+    }
+    function reconnect() {
+      if (es) { try { es.close(); } catch (e) {} es = null; }
+      retry++;
+      setStatus('recon', 'bad');
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(connect, Math.min(1000 * Math.pow(1.6, retry - 1), 10000));
+    }
+
+    function requestWakeLock() {
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+    }
+
+    // ---------- démarrage ----------
+    function enter(l) {
+      lang = l;
+      try { localStorage.setItem('stl_lang', l); } catch (e) {}
+      var u = new URL(location.href); u.searchParams.set('l', l); history.replaceState(null, '', u);
+      $('choose').hidden = true; $('view').hidden = false;
+      applyLang();
+      setStatus('conn', '');
+      requestWakeLock();
+      fetchHistory().catch(function () {}).then(connect);
+    }
+
+    $('pick-fr').addEventListener('click', function () { enter('fr'); });
+    $('pick-en').addEventListener('click', function () { enter('en'); });
+    $('btn-lang').addEventListener('click', function () {
+      lang = lang === 'fr' ? 'en' : 'fr';
+      try { localStorage.setItem('stl_lang', lang); } catch (e) {}
+      var u = new URL(location.href); u.searchParams.set('l', lang); history.replaceState(null, '', u);
+      applyLang();
+    });
+    function setSize(d) { size = Math.min(5, Math.max(1.1, size + d)); document.documentElement.style.setProperty('--size', size + 'rem'); if (stick) toBottom(false); }
+    $('btn-minus').addEventListener('click', function () { setSize(-0.25); });
+    $('btn-plus').addEventListener('click', function () { setSize(0.25); });
+    $('btn-el').addEventListener('click', function () { showEl = !showEl; this.setAttribute('aria-pressed', showEl); this.style.background = showEl ? '#3a3a10' : ''; render(); });
+    $('jump').addEventListener('click', function () { stick = true; toBottom(true); });
+    $('stage').addEventListener('scroll', function () {
+      var st = $('stage');
+      stick = st.scrollHeight - st.scrollTop - st.clientHeight < 80;
+      $('jump').hidden = stick;
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && !$('view').hidden) { requestWakeLock(); connect(); }
+    });
+    window.addEventListener('online', function () { if (!$('view').hidden) connect(); });
+    window.addEventListener('offline', function () { if (!$('view').hidden) setStatus('recon', 'bad'); });
+
+    window.__stl_public = { get lines() { return lines; }, get lang() { return lang; } };
+
+    if (!/^[a-z0-9]{12}$/.test(sid)) { $('invalid').hidden = false; return; }
+    if (lang) enter(lang);
+    else {
+      var pre = ''; try { pre = localStorage.getItem('stl_lang') || ''; } catch (e) {}
+      $('choose').hidden = false;
+    }
+  })();
+  </script>
+</body>
+</html>

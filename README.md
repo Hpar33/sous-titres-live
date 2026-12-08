@@ -19,3 +19,36 @@ Page web qui écoute le grec par le micro du téléphone ou de la tablette et af
 - Le micro ne fonctionne qu'en HTTPS : utilisez le lien ci-dessus, pas le fichier local.
 
 Les données des invités ou toute autre donnée personnelle ne sont pas stockées par cette page.
+
+---
+
+## Mode cérémonie : le public suit sur son propre téléphone
+
+Pour une salle avec micro, ampli et enceintes : le public scanne un QR code, choisit **Français** ou **English**, et lit les sous-titres du discours grec en direct sur son téléphone.
+
+- **Page orateur** : https://hpar33.github.io/sous-titres-live/orateur.html
+- **Page public** : `https://hpar33.github.io/sous-titres-live/public.html?s=IDENTIFIANT` (le lien exact est dans le QR code de la page orateur)
+
+### Le jour J
+
+1. Sur **un seul appareil** (téléphone Android avec **Chrome**, ou ordinateur), ouvrez la page orateur. Un grand **QR code** s'affiche : projetez-le ou montrez-le à la salle.
+2. Branchez l'appareil sur la sortie de la table de mixage ou de l'ampli (sortie casque ou ligne, avec un adaptateur jack → USB-C ou Lightning qui comporte une entrée micro). À défaut, posez-le près d'une enceinte ou de l'orateur.
+3. Appuyez sur **Démarrer** et autorisez le micro. L'aperçu montre le grec reconnu et ses traductions.
+4. Le public scanne le QR code, choisit sa langue, et les sous-titres défilent (les plus récents en bas). Les personnes qui arrivent en retard voient les dernières lignes.
+5. À la fin, appuyez sur **Arrêter**.
+
+**Avant la cérémonie**, faites un essai : bouton « Envoyer un test au public » et un téléphone de test.
+
+### Comment ça marche
+
+- La page orateur reconnaît le grec (reconnaissance vocale de Chrome), traduit **une seule fois** en français et en anglais, puis publie les trois versions sur un relais gratuit sans compte (**ntfy.sh**), sur un canal secret `soustitres-<identifiant aléatoire>`.
+- Les téléphones du public s'abonnent à ce canal : ils ne font aucune traduction, c'est léger et rapide.
+- L'identifiant est tiré au hasard et conservé tant que vous ne cliquez pas sur « Nouvelle session ». Seules les phrases terminées sont envoyées, regroupées toutes les ~5 secondes, donc comptez 3 à 8 secondes de décalage.
+
+### Limites à connaître
+
+- **L'appareil de l'orateur** doit rester allumé, écran déverrouillé, page au premier plan, avec Internet. **Chaque téléphone du public** aussi a besoin d'Internet.
+- **Quota gratuit de ntfy.sh : 250 messages par adresse IP et par période (environ 12 h)**. La page espace automatiquement les envois quand il baisse, et le quota restant est affiché. En cas de blocage, changez de réseau (Wi-Fi ↔ données mobiles).
+- Le relais gratuit annonce un maximum de 30 connexions ouvertes par adresse IP : si plus de ~30 spectateurs utilisent le **même Wi-Fi**, certains peuvent être refusés. Dans ce cas, demandez-leur de passer en données mobiles.
+- La traduction automatique (MyMemory, puis Google en secours) est correcte mais pas parfaite, et la reconnaissance du grec dépend de la qualité du son.
+- Toute personne qui a le lien/QR peut lire les sous-titres (le canal est secret mais pas chiffré) ; ne l'utilisez pas pour des propos confidentiels.
