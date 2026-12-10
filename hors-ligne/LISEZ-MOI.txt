@@ -17,6 +17,7 @@ Utilisation
    Flèche gauche / Page précédente = paragraphe précédent
    Flèche haut / bas = vitesse + / -
    + / - = taille du texte
+   < / > = largeur du texte - / + (touche à gauche de W sur un clavier AZERTY)
    Début = retour au début
    M = retour à l'écran du texte
 

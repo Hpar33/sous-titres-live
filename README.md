@@ -66,7 +66,7 @@ Pour afficher sur une grande télé (PC branché en HDMI, Chrome ou Edge) une tr
 2. « Charger le texte de test » charge un discours d'exemple d'environ 30 minutes (`test/`).
 3. Indiquez la durée du discours, puis « Afficher sur la télé » et appuyez sur **F** (plein écran).
 
-Touches : **Espace** lecture/pause · **← →** (ou Page préc./suiv.) paragraphe précédent/suivant · **↑ ↓** vitesse · **+ −** taille · **Début** retour au début · **F** plein écran · **M** retour au texte.
+Touches : **Espace** lecture/pause · **← →** (ou Page préc./suiv.) paragraphe précédent/suivant · **↑ ↓** vitesse · **+ −** taille · **< >** largeur du texte (moins / plus large ; touche à gauche de W sur un clavier AZERTY, ou les touches virgule / point) · **Début** retour au début · **F** plein écran · **M** retour au texte.
 
 Texte de test (fictif) : `test/discours-test-anglais.txt`, `test/discours-test-grec.txt`, `test/discours-test-grec-anglais.docx`.
 
