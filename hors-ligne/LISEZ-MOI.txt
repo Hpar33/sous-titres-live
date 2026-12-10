@@ -1,0 +1,23 @@
+AFFICHAGE TV HORS LIGNE – texte préparé
+
+Contenu du dossier
+- Affichage-TV-hors-ligne.html : la page d'affichage. Double-cliquez dessus : elle s'ouvre dans votre navigateur (Chrome ou Edge). Aucune connexion Internet n'est nécessaire.
+- discours-test-anglais.txt : le texte de test en anglais (déjà inclus dans la page, bouton « Charger le texte de test »).
+- discours-test-grec.txt : le même discours de test en grec.
+- discours-test-grec-anglais.docx : le discours de test en grec et en anglais, côte à côte (texte fictif, pour essais uniquement).
+
+Utilisation
+1. Double-cliquez sur Affichage-TV-hors-ligne.html.
+2. Collez votre texte anglais, ou cliquez sur « Charger le texte de test », ou sur « Charger un fichier .txt… ».
+3. Indiquez la durée du discours (pour la vitesse), puis cliquez sur « Afficher sur la télé ».
+4. Appuyez sur F (ou F11) pour le plein écran.
+5. Pendant l'affichage :
+   Espace = lecture / pause du défilement lent
+   Flèche droite / Page suivante = paragraphe suivant
+   Flèche gauche / Page précédente = paragraphe précédent
+   Flèche haut / bas = vitesse + / -
+   + / - = taille du texte
+   Début = retour au début
+   M = retour à l'écran du texte
+
+Conseil : gardez le dossier sur le PC (par exemple sur le Bureau) et créez un raccourci vers le fichier .html.

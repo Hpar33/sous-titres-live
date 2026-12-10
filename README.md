@@ -69,3 +69,10 @@ Pour afficher sur une grande télé (PC branché en HDMI, Chrome ou Edge) une tr
 Touches : **Espace** lecture/pause · **← →** (ou Page préc./suiv.) paragraphe précédent/suivant · **↑ ↓** vitesse · **+ −** taille · **Début** retour au début · **F** plein écran · **M** retour au texte.
 
 Texte de test (fictif) : `test/discours-test-anglais.txt`, `test/discours-test-grec.txt`, `test/discours-test-grec-anglais.docx`.
+
+## Version hors ligne (sans Internet)
+
+- Page seule : https://hpar33.github.io/sous-titres-live/hors-ligne/Affichage-TV-hors-ligne.html
+- Dossier .zip (page + textes de test + LISEZ-MOI) : https://hpar33.github.io/sous-titres-live/hors-ligne/Affichage-TV-hors-ligne.zip
+
+Un seul fichier HTML, tout est inclus (texte de test compris). Téléchargez-le sur le PC et ouvrez-le par double-clic dans Chrome ou Edge. Les réglages sont enregistrés sur le PC ; si le navigateur bloque cet enregistrement, la page fonctionne quand même.
