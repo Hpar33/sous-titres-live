@@ -18,6 +18,7 @@ Utilisation
    Flèche haut / bas = vitesse + / -
    + / - = taille du texte
    < / > = largeur du texte - / + (touche à gauche de W sur un clavier AZERTY)
+   I = inverser les couleurs (blanc sur noir / noir sur blanc)
    Début = retour au début
    M = retour à l'écran du texte
 

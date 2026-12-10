@@ -54,6 +54,13 @@
     #toast.on { opacity: 1; }
     #state { position: absolute; top: 1.2rem; left: 1.4rem; font-size: 1.1rem; color: #cfcfcf; background: rgba(30,30,30,0.92); border: 1px solid #555; padding: 0.4rem 0.9rem; border-radius: 0.7rem; opacity: 0; transition: opacity 0.4s; }
     #tv.show-ui #state { opacity: 1; }
+    /* ---------- couleurs inversées : noir sur blanc ---------- */
+    body.light #tv { background: #fff; }
+    body.light .para { color: #4a4a4a; opacity: 1; }
+    body.light .para.cur { color: #000; }
+    body.light #bar { background: #555; }
+    body.light #hud { background: linear-gradient(transparent, rgba(255,255,255,0.95) 55%); color: #222; }
+    body.light #hud button { background: #eee; color: #111; border-color: #999; }
   </style>
 </head>
 <body>
@@ -79,6 +86,7 @@
       <div class="row">
         <button type="button" id="btn-go" disabled>Afficher sur la télé</button>
         <button type="button" id="btn-fs0">Plein écran</button>
+        <button type="button" id="btn-colors">Couleurs : blanc sur noir</button>
       </div>
       <div class="keys">
         <h2>Touches pendant l’affichage</h2>
@@ -86,6 +94,7 @@
         <div><kbd>→</kbd> ou <kbd>Page suiv.</kbd> paragraphe suivant &nbsp; · &nbsp; <kbd>←</kbd> ou <kbd>Page préc.</kbd> paragraphe précédent</div>
         <div><kbd>↑</kbd> <kbd>↓</kbd> vitesse du défilement + / − &nbsp; · &nbsp; <kbd>+</kbd> <kbd>−</kbd> taille du texte</div>
         <div><kbd>&lt;</kbd> largeur du texte − (moins large) &nbsp; · &nbsp; <kbd>&gt;</kbd> largeur du texte + (plus large, presque tout l’écran)</div>
+        <div><kbd>I</kbd> inverser les couleurs (blanc sur noir / noir sur blanc)</div>
         <div><kbd>Début</kbd> retour au début &nbsp; · &nbsp; <kbd>F</kbd> plein écran (ou <kbd>F11</kbd>) &nbsp; · &nbsp; <kbd>M</kbd> retour à cet écran</div>
         <div class="meta" style="margin-top:0.4rem">Une télécommande de présentation (pages suivante / précédente) fonctionne aussi. Le texte reste enregistré sur cet ordinateur.</div>
       </div>
@@ -105,6 +114,7 @@
       <span><kbd>+</kbd><kbd>−</kbd> taille</span>
       <span><kbd>&lt;</kbd><kbd>&gt;</kbd> largeur</span>
       <span><kbd>Début</kbd> départ</span>
+      <span><kbd>I</kbd> couleurs</span>
       <button type="button" id="btn-fs">Plein écran (F)</button>
       <button type="button" id="btn-back">Retour au texte (M)</button>
     </div>
@@ -202,6 +212,7 @@ Thank you from my heart, all of you, for your patience and your affection. I tha
   var fontPx = 72, lpm = 12; // taille (px), vitesse (lignes par minute)
   var widthPct = 76;        // largeur de la colonne de texte, en % de la largeur de l’écran
   var MIN_W = 40, MAX_W = 98, W_STEP = 4;
+  var light = false;        // false : blanc sur noir ; true : noir sur blanc
   var uiTimer = null, toastTimer = null, wakeLock = null, curIdx = -1;
 
   function focusY() { return tv.clientHeight * 0.30; }
@@ -221,11 +232,11 @@ Thank you from my heart, all of you, for your patience and your affection. I tha
     meta.textContent = n ? (p + ' paragraphes · ' + n + ' mots · ≈ ' + Math.round(n / 130) + '–' + Math.round(n / 110) + ' min de parole') : '';
     btnGo.disabled = !n;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ t: txt.value, f: fontPx, l: lpm, d: durEl.value, w: widthPct })); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ t: txt.value, f: fontPx, l: lpm, d: durEl.value, w: widthPct, c: light })); } catch (e) {} }
   function load() {
     var o = null, hasFont = false;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-    if (o) { txt.value = o.t || ''; if (o.f) { fontPx = o.f; hasFont = true; } if (o.l) lpm = o.l; if (o.d) durEl.value = o.d; if (o.w) widthPct = Math.max(MIN_W, Math.min(MAX_W, o.w)); }
+    if (o) { txt.value = o.t || ''; if (o.f) { fontPx = o.f; hasFont = true; } if (o.l) lpm = o.l; if (o.d) durEl.value = o.d; if (o.w) widthPct = Math.max(MIN_W, Math.min(MAX_W, o.w)); if (o.c) light = true; }
     if (!hasFont) fontPx = Math.round(Math.min(110, Math.max(44, window.innerHeight / 14)));
   }
 
@@ -564,6 +575,15 @@ Thank you from my heart, all of you, for your patience and your affection. I tha
     pos = clamp((tops[anchor] || 0) + (oldH > 0 ? within * newH / oldH : 0)); tween = null; render();
     toast('Largeur du texte : ' + widthPct + ' % de l’écran'); save();
   }
+  function applyColors() {
+    document.body.classList.toggle('light', light);
+    $('btn-colors').textContent = light ? 'Couleurs : noir sur blanc' : 'Couleurs : blanc sur noir';
+  }
+  function toggleColors(showToast) {
+    light = !light; applyColors(); save();
+    if (showToast) toast(light ? 'Couleurs : noir sur blanc' : 'Couleurs : blanc sur noir');
+  }
+  $('btn-colors').addEventListener('click', function () { toggleColors(false); });
   function toStart() { tween = null; playing = false; pos = 0; render(); toast('Début'); }
 
   function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -607,6 +627,7 @@ Thank you from my heart, all of you, for your patience and your affection. I tha
     else if (k === '-' || k === '_' || k === 'Subtract') setSize(1 / 1.1);
     else if (k === '<' || k === ',' || e.code === 'IntlBackslash') setWidth(e.shiftKey ? W_STEP : -W_STEP);
     else if (k === '>' || k === '.') setWidth(W_STEP);
+    else if (k === 'i' || k === 'I') toggleColors(true);
     else if (k === 'Home') toStart();
     else if (k === 'End') { tween = { to: maxPos }; }
     else if (k === 'f' || k === 'F') toggleFs();
@@ -615,9 +636,9 @@ Thank you from my heart, all of you, for your patience and your affection. I tha
     if (used) { e.preventDefault(); showUi(); }
   });
 
-  window.__tv = { start: start, get pos() { return pos; }, get maxPos() { return maxPos; }, get cur() { return curIndex(); }, get lpm() { return lpm; }, get fontPx() { return fontPx; }, get widthPct() { return widthPct; }, get playing() { return playing; }, get n() { return paras.length; } };
+  window.__tv = { start: start, get pos() { return pos; }, get maxPos() { return maxPos; }, get cur() { return curIndex(); }, get lpm() { return lpm; }, get fontPx() { return fontPx; }, get widthPct() { return widthPct; }, get light() { return light; }, get playing() { return playing; }, get n() { return paras.length; } };
 
-  load(); applyFont(); applyWidth(); refreshMeta();
+  load(); applyFont(); applyWidth(); applyColors(); refreshMeta();
   requestAnimationFrame(function (t) { lastT = t; requestAnimationFrame(frame); });
 })();
 </script>
