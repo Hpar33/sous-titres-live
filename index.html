@@ -332,6 +332,16 @@
       body { padding-left: calc(1.5rem + var(--safe-l)); padding-right: calc(1.5rem + var(--safe-r)); }
       :root { --sub-size: 2.6rem; }
     }
+    .langpick { margin: 0.2rem 0 0.9rem; padding: 0.8rem; border: 1px solid #3a3a3a; border-radius: 0.9rem; background: var(--panel); }
+    .langpick h2 { font-size: 1rem; color: var(--gold); margin-bottom: 0.5rem; }
+    .langpick .lab, .langrow .lab { display: block; font-size: 0.82rem; color: var(--muted); margin: 0.5rem 0 0.25rem; }
+    .langpick .seg { display: flex; }
+    .langpick .seg button { flex: 1 1 0; font-size: 1rem; min-height: 2.8rem; padding: 0.4rem 0.3rem; }
+    .langrow { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.6rem; align-items: center; }
+    .langrow .lab { margin: 0; white-space: nowrap; }
+    .langrow .seg { display: flex; }
+    .langrow .seg button { flex: 1 1 0; padding: 0.35rem 0.5rem; font-size: 0.86rem; }
+    .block.same .el { display: none !important; }
     .modes { margin: 1.1rem 0 0; padding: 0.8rem; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--panel); font-size: 0.95rem; color: var(--muted); }
     .modes strong { color: var(--gold); }
     .modes a { display: inline-block; margin-top: 0.4rem; color: #000; background: var(--gold); text-decoration: none; font-weight: 700; padding: 0.5rem 1rem; border-radius: 999px; }
@@ -341,7 +351,7 @@
   <header>
     <div class="brand">
       <h1>Traduction live</h1>
-      <p>Grec → français ou anglais, en sous-titres</p>
+      <p id="brand-sub">Grec → français, en sous-titres</p>
     </div>
     <div id="status" role="status" aria-live="polite">
       <span class="dot" aria-hidden="true"></span>
@@ -353,10 +363,25 @@
 
   <main id="stage">
     <div id="hint">
-      <p>Pendant un discours ou une cérémonie en grec, le micro de ce téléphone ou de cette tablette transcrit les paroles et affiche la traduction en grand.</p>
+      <div class="langpick">
+        <h2>Choisissez les langues</h2>
+        <span class="lab">Langue parlée (celle que le micro doit comprendre)</span>
+        <div class="seg" role="group" aria-label="Langue parlée">
+          <button type="button" data-in="el">Ελληνικά</button>
+          <button type="button" data-in="en">English</button>
+          <button type="button" data-in="fr">Français</button>
+        </div>
+        <span class="lab">Afficher en grand</span>
+        <div class="seg" role="group" aria-label="Langue affichée">
+          <button type="button" data-out="fr">Français</button>
+          <button type="button" data-out="en">English</button>
+        </div>
+        <p class="lab" style="margin-top:0.6rem">Si les deux langues sont identiques, le texte entendu est simplement affiché, sans traduction. Vous pouvez changer à tout moment avec les boutons du bas.</p>
+      </div>
+      <p>Pendant un discours ou une cérémonie, le micro de ce téléphone ou de cette tablette transcrit les paroles et affiche le texte (traduit si besoin) en grand.</p>
       <ol>
         <li>Placez l’appareil <strong>près de l’orateur</strong>, ou branchez un micro-cravate.</li>
-        <li>Utilisez de préférence <strong>Chrome sur Android</strong>, ou <strong>Safari sur iPhone / iPad</strong> (iOS 14.5 ou plus).</li>
+        <li>Utilisez de préférence <strong>Chrome sur Android</strong>, ou <strong>Safari sur iPhone / iPad</strong> (iOS 14.5 ou plus). Certains navigateurs, comme Brave, bloquent la reconnaissance vocale : en cas de problème, essayez Chrome.</li>
         <li>Une <strong>connexion Internet</strong> est nécessaire, et il faut autoriser le microphone.</li>
         <li>La page doit être ouverte en <strong>HTTPS</strong> (ou sur cet appareil en local).</li>
       </ol>
@@ -372,11 +397,20 @@
   </main>
 
   <div id="controls">
-    <div class="row">
-      <div class="seg" role="group" aria-label="Langue de traduction">
-        <button type="button" id="btn-fr" aria-pressed="true">Français</button>
-        <button type="button" id="btn-en" aria-pressed="false">English</button>
+    <div class="langrow">
+      <span class="lab">Langue parlée</span>
+      <div class="seg" role="group" aria-label="Langue parlée">
+        <button type="button" data-in="el">Ελληνικά</button>
+        <button type="button" data-in="en">English</button>
+        <button type="button" data-in="fr">Français</button>
       </div>
+      <span class="lab">Afficher en</span>
+      <div class="seg" role="group" aria-label="Langue affichée">
+        <button type="button" data-out="fr">Français</button>
+        <button type="button" data-out="en">English</button>
+      </div>
+    </div>
+    <div class="row">
       <button type="button" class="icon-btn" id="btn-minus" aria-label="Réduire le texte">A−</button>
       <button type="button" class="icon-btn" id="btn-plus" aria-label="Agrandir le texte">A+</button>
       <button type="button" id="btn-fs">Plein écran</button>
@@ -384,7 +418,7 @@
     <div class="row">
       <label class="switch">
         <input type="checkbox" id="chk-el">
-        <span>Afficher aussi le grec</span>
+        <span id="el-label">Afficher aussi le texte entendu (grec)</span>
       </label>
     </div>
     <button type="button" id="btn-toggle">Démarrer</button>
@@ -399,14 +433,13 @@
     'use strict';
 
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var $ = function (id) { return document.getElementById(id); };
     var stage = document.getElementById('stage');
     var linesEl = document.getElementById('lines');
     var interimEl = document.getElementById('interim');
     var banner = document.getElementById('banner');
     var statusText = document.getElementById('status-text');
     var btnToggle = document.getElementById('btn-toggle');
-    var btnFr = document.getElementById('btn-fr');
-    var btnEn = document.getElementById('btn-en');
     var btnMinus = document.getElementById('btn-minus');
     var btnPlus = document.getElementById('btn-plus');
     var btnFs = document.getElementById('btn-fs');
@@ -417,7 +450,11 @@
     var SIZE_STEP = 0.25;
     var MAX_BLOCKS = 3;
 
-    var targetLang = 'fr';
+    var targetLang = 'fr';      // langue affichée : fr | en
+    var inputLang = 'el';       // langue parlée : el | en | fr
+    var REC_LANG = { el: 'el-GR', en: 'en-US', fr: 'fr-FR' };
+    var LANG_NOM = { el: 'grec', en: 'anglais', fr: 'français' };
+    var LANG_LISTEN = { el: 'du grec', en: 'de l’anglais', fr: 'du français' };
     var fontSize = 2.15;
     var wantRun = false;
     var recognition = null;
@@ -472,9 +509,9 @@
         if (b.status === 'pending') cls += ' is-pending';
         if (b.status === 'error') cls += ' is-error';
         var tr = b.tr || (b.status === 'pending' ? '…' : '');
-        return '<div class="block" data-id="' + b.id + '">' +
-          '<p class="el" lang="el">' + escapeHtml(b.el) + '</p>' +
-          '<p class="' + cls + '" lang="' + (targetLang === 'en' ? 'en' : 'fr') + '">' +
+        return '<div class="block' + (b.same ? ' same' : '') + '" data-id="' + b.id + '">' +
+          '<p class="el" lang="' + b.inLang + '">' + escapeHtml(b.el) + '</p>' +
+          '<p class="' + cls + '" lang="' + (b.same ? b.inLang : b.outLang) + '">' +
           escapeHtml(tr) + '</p></div>';
       }).join('');
       document.body.classList.toggle('has-lines', blocks.length > 0);
@@ -509,13 +546,12 @@
       }).join('').trim();
     }
 
-    function translate(text) {
-      var tl = targetLang;
+    function translate(text, sl, tl) {
       var q = text.trim();
       if (!q) return Promise.resolve('');
 
       var myUrl = 'https://api.mymemory.translated.net/get?q=' +
-        encodeURIComponent(q) + '&langpair=el|' + tl;
+        encodeURIComponent(q) + '&langpair=' + sl + '|' + tl;
 
       return fetch(myUrl).then(function (res) {
         if (!res.ok) throw new Error('mymemory-http');
@@ -525,7 +561,7 @@
         if (t) return t;
         throw new Error('mymemory-empty');
       }).catch(function () {
-        var gUrl = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=el&tl=' +
+        var gUrl = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + sl + '&tl=' +
           tl + '&dt=t&q=' + encodeURIComponent(q);
         return fetch(gUrl).then(function (res) {
           if (!res.ok) throw new Error('google-http');
@@ -541,16 +577,26 @@
     function enqueueFinal(text) {
       var now = Date.now();
       if (text === lastFinal && now - lastFinalAt < 2500) return;
+      // Android renvoie parfois le texte cumulé : on ne garde que la suite
+      var prev = lastFinal;
       lastFinal = text;
+      var prevAt = lastFinalAt;
       lastFinalAt = now;
+      if (prev.length > 10 && now - prevAt < 10000 && text.indexOf(prev) === 0) {
+        text = text.slice(prev.length).trim();
+        if (!text) return;
+      }
 
-      var block = { id: nextId++, el: text, tr: '', status: 'pending' };
+      var sl = inputLang, tl = targetLang, same = sl === tl;
+      var block = { id: nextId++, el: text, tr: same ? text : '', status: same ? 'ok' : 'pending', inLang: sl, outLang: tl, same: same };
       blocks.push(block);
       if (blocks.length > MAX_BLOCKS) blocks = blocks.slice(-MAX_BLOCKS);
       renderBlocks();
 
+      if (same) return;   // même langue : on affiche le texte entendu, sans traduction
+
       translateQueue = translateQueue.then(function () {
-        return translate(text);
+        return translate(text, sl, tl);
       }).then(function (tr) {
         block.tr = tr;
         block.status = 'ok';
@@ -559,7 +605,7 @@
         block.tr = text;
         block.status = 'error';
         renderBlocks();
-        setStatus('Traduction indisponible, le grec est affiché', true);
+        setStatus('Traduction indisponible, le texte entendu est affiché', true);
       });
     }
 
@@ -597,6 +643,7 @@
       }
       if (err === 'network') {
         setStatus('La reconnaissance vocale a besoin d’Internet', true);
+        if (navigator.brave) showBanner('La reconnaissance vocale ne répond pas. Brave la bloque souvent : ouvrez cette page dans Chrome (ou vérifiez la connexion Internet).');
         return;
       }
       // no-speech, aborted, etc. : onend relance si besoin
@@ -618,7 +665,7 @@
     function startRecognition() {
       if (!recognition) {
         recognition = new SpeechRecognition();
-        recognition.lang = 'el-GR';
+        recognition.lang = REC_LANG[inputLang];
         recognition.continuous = true;
         recognition.interimResults = true;
         recognition.maxAlternatives = 1;
@@ -628,7 +675,7 @@
         recognition.onstart = function () {
           if (wantRun) {
             hideBanner();
-            setStatus('Écoute du grec…', false);
+            setStatus('Écoute ' + LANG_LISTEN[inputLang] + '…', false);
           }
         };
       }
@@ -679,7 +726,7 @@
       wantRun = true;
       document.body.classList.add('is-running');
       btnToggle.textContent = 'Arrêter';
-      setStatus('Écoute du grec…', false);
+      setStatus('Écoute ' + LANG_LISTEN[inputLang] + '…', false);
       startRecognition();
       requestWakeLock();
       scheduleHideControls();
@@ -702,10 +749,44 @@
       else start();
     }
 
-    function setLang(lang) {
-      targetLang = lang;
-      btnFr.setAttribute('aria-pressed', lang === 'fr' ? 'true' : 'false');
-      btnEn.setAttribute('aria-pressed', lang === 'en' ? 'true' : 'false');
+    function refreshLangUi() {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-in]'), function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-in') === inputLang ? 'true' : 'false');
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-out]'), function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-out') === targetLang ? 'true' : 'false');
+      });
+      var same = inputLang === targetLang;
+      $('brand-sub').textContent = same
+        ? 'Affichage du texte entendu (' + LANG_NOM[inputLang] + '), sans traduction'
+        : inputLang === 'el' ? 'Grec → ' + (targetLang === 'fr' ? 'français' : 'anglais') + ', en sous-titres'
+        : LANG_NOM[inputLang].charAt(0).toUpperCase() + LANG_NOM[inputLang].slice(1) + ' → ' + LANG_NOM[targetLang] + ', en sous-titres';
+      $('el-label').textContent = 'Afficher aussi le texte entendu (' + LANG_NOM[inputLang] + ')';
+      chkEl.disabled = same;
+    }
+    function saveLangs() { try { localStorage.setItem('ts_in', inputLang); localStorage.setItem('ts_out', targetLang); } catch (e) {} }
+    function setOutLang(lang) {
+      targetLang = lang === 'en' ? 'en' : 'fr';
+      refreshLangUi(); saveLangs();
+    }
+    function setInLang(lang) {
+      if (!REC_LANG[lang]) return;
+      inputLang = lang;
+      refreshLangUi(); saveLangs();
+      if (recognition) {
+        recognition.lang = REC_LANG[lang];
+        if (wantRun) {
+          setStatus('Écoute ' + LANG_LISTEN[inputLang] + '…', false);
+          try { recognition.abort(); } catch (e) { /* onend relance avec la nouvelle langue */ }   // la reconnaissance repart d'elle-même (onend)
+        }
+      }
+    }
+    function loadLangs() {
+      try {
+        var i = localStorage.getItem('ts_in'), o = localStorage.getItem('ts_out');
+        if (i && REC_LANG[i]) inputLang = i;
+        if (o === 'fr' || o === 'en') targetLang = o;
+      } catch (e) {}
     }
 
     function isFullscreen() {
@@ -738,8 +819,12 @@
     }
 
     btnToggle.addEventListener('click', toggle);
-    btnFr.addEventListener('click', function () { setLang('fr'); });
-    btnEn.addEventListener('click', function () { setLang('en'); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-in], button[data-out]') : null;
+      if (!b) return;
+      if (b.hasAttribute('data-in')) setInLang(b.getAttribute('data-in'));
+      else setOutLang(b.getAttribute('data-out'));
+    });
     btnMinus.addEventListener('click', function () {
       fontSize = Math.max(MIN_SIZE, Math.round((fontSize - SIZE_STEP) * 100) / 100);
       applyFontSize();
@@ -767,7 +852,7 @@
     });
 
     window.addEventListener('online', function () {
-      if (wantRun) setStatus('Écoute du grec…', false);
+      if (wantRun) setStatus('Écoute ' + LANG_LISTEN[inputLang] + '…', false);
     });
     window.addEventListener('offline', function () {
       setStatus('Pas de connexion Internet', true);
@@ -780,6 +865,8 @@
       }
     });
 
+    loadLangs();
+    refreshLangUi();
     applyFontSize();
     updateFsLabel();
 
