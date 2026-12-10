@@ -52,3 +52,20 @@ Pour une salle avec micro, ampli et enceintes : le public scanne un QR code, cho
 - Le relais gratuit annonce un maximum de 30 connexions ouvertes par adresse IP : si plus de ~30 spectateurs utilisent le **même Wi-Fi**, certains peuvent être refusés. Dans ce cas, demandez-leur de passer en données mobiles.
 - La traduction automatique (MyMemory, puis Google en secours) est correcte mais pas parfaite, et la reconnaissance du grec dépend de la qualité du son.
 - Toute personne qui a le lien/QR peut lire les sous-titres (le canal est secret mais pas chiffré) ; ne l'utilisez pas pour des propos confidentiels.
+
+
+---
+
+## Affichage TV d'un texte préparé (téléprompteur)
+
+Page : https://hpar33.github.io/sous-titres-live/tv.html
+
+Pour afficher sur une grande télé (PC branché en HDMI, Chrome ou Edge) une traduction **déjà écrite** : texte blanc très grand sur fond noir, défilement lent réglable ou avance paragraphe par paragraphe.
+
+1. Ouvrez la page, collez le texte anglais (paragraphes séparés par une ligne vide) ou chargez un fichier `.txt`.
+2. « Charger le texte de test » charge un discours d'exemple d'environ 30 minutes (`test/`).
+3. Indiquez la durée du discours, puis « Afficher sur la télé » et appuyez sur **F** (plein écran).
+
+Touches : **Espace** lecture/pause · **← →** (ou Page préc./suiv.) paragraphe précédent/suivant · **↑ ↓** vitesse · **+ −** taille · **Début** retour au début · **F** plein écran · **M** retour au texte.
+
+Texte de test (fictif) : `test/discours-test-anglais.txt`, `test/discours-test-grec.txt`, `test/discours-test-grec-anglais.docx`.

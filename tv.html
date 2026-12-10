@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Affichage TV — texte préparé</title>
+  <style>
+    :root { --bg:#000; --ink:#fff; --gold:#ffe566; --muted:#a8a8a8; --line:#2a2a2a; --panel:#121212; --btn:#1c1c1c; --fs:72px; --lh:1.4; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+    button { font: inherit; color: inherit; background: var(--btn); border: 1px solid #3a3a3a; border-radius: 999px; padding: 0.6rem 1.2rem; cursor: pointer; }
+    button:hover { border-color: var(--gold); }
+    button:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    a { color: var(--gold); }
+
+    /* ---------- écran de départ ---------- */
+    #setup { position: fixed; inset: 0; overflow: auto; padding: 1.2rem; display: flex; justify-content: center; }
+    #setup .wrap { width: min(60rem, 100%); }
+    h1 { font-size: 1.6rem; color: var(--gold); margin-bottom: 0.3rem; }
+    .lead { color: var(--muted); margin-bottom: 1rem; }
+    textarea { width: 100%; height: 38vh; min-height: 11rem; background: var(--panel); color: var(--ink); border: 1px solid #3a3a3a; border-radius: 0.8rem; padding: 0.8rem; font: 1.05rem/1.45 system-ui, "Segoe UI", Arial, sans-serif; resize: vertical; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.7rem 0; }
+    .meta { color: var(--muted); font-size: 0.95rem; }
+    #btn-go { background: var(--gold); color: #000; border: 0; font-weight: 700; font-size: 1.35rem; padding: 0.85rem 2rem; }
+    #btn-go:disabled { opacity: 0.4; cursor: not-allowed; }
+    label.dur { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted); }
+    label.dur input { width: 4.5rem; background: var(--panel); color: var(--ink); border: 1px solid #3a3a3a; border-radius: 0.5rem; padding: 0.4rem 0.5rem; font: inherit; text-align: center; }
+    .keys { margin-top: 1.1rem; padding: 0.9rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.8rem; font-size: 0.98rem; line-height: 1.7; }
+    .keys h2 { font-size: 1rem; color: var(--gold); margin-bottom: 0.3rem; }
+    kbd { background: #2a2a2a; border: 1px solid #444; border-bottom-width: 2px; border-radius: 0.35rem; padding: 0.05rem 0.45rem; font: 0.92em ui-monospace, Consolas, monospace; color: #fff; }
+
+    /* ---------- affichage TV ---------- */
+    #tv { position: fixed; inset: 0; background: #000; display: none; overflow: hidden; cursor: none; }
+    body.is-tv #tv { display: block; }
+    body.is-tv #setup { display: none; }
+    #tv.show-ui { cursor: default; }
+    #content { position: absolute; left: 0; right: 0; top: 0; will-change: transform; padding: 0 6vw; }
+    #content .pad-top { height: 30vh; }
+    #content .pad-bot { height: 80vh; }
+    .para { width: min(100%, 92rem); margin: 0 auto 0.9em; font-size: var(--fs); line-height: var(--lh); font-weight: 600; white-space: pre-line; color: #fff; opacity: 0.5; transition: opacity 0.35s; overflow-wrap: break-word; hyphens: manual; }
+    .para.cur { opacity: 1; }
+    .para.title { color: var(--gold); }
+    #bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #444; }
+    #hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.7rem 1.2rem; background: linear-gradient(transparent, rgba(0,0,0,0.9) 55%); font-size: 1.05rem; color: #cfcfcf; display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+    #tv.show-ui #hud { opacity: 1; pointer-events: auto; }
+    #hud button { padding: 0.3rem 0.9rem; font-size: 0.95rem; }
+    #toast { position: absolute; top: 1.2rem; right: 1.4rem; background: rgba(30,30,30,0.92); border: 1px solid #555; color: #fff; padding: 0.5rem 1rem; border-radius: 0.7rem; font-size: 1.2rem; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+    #toast.on { opacity: 1; }
+    #state { position: absolute; top: 1.2rem; left: 1.4rem; font-size: 1.1rem; color: #cfcfcf; background: rgba(30,30,30,0.92); border: 1px solid #555; padding: 0.4rem 0.9rem; border-radius: 0.7rem; opacity: 0; transition: opacity 0.4s; }
+    #tv.show-ui #state { opacity: 1; }
+  </style>
+</head>
+<body>
+  <!-- ===== Écran de départ ===== -->
+  <div id="setup">
+    <div class="wrap">
+      <h1>Affichage TV du texte traduit</h1>
+      <p class="lead">Collez la traduction anglaise ci-dessous (ou chargez un fichier .txt), puis lancez l’affichage. Séparez les paragraphes par une ligne vide.</p>
+      <textarea id="txt" lang="en" spellcheck="false" placeholder="Collez ici le texte anglais…"></textarea>
+      <div class="row">
+        <button type="button" id="btn-sample">Charger le texte de test</button>
+        <button type="button" id="btn-file">Charger un fichier .txt…</button>
+        <button type="button" id="btn-clear">Effacer</button>
+        <input type="file" id="file" accept=".txt,text/plain" hidden>
+        <span class="meta" id="meta"></span>
+      </div>
+      <div class="row">
+        <label class="dur">Durée du discours (minutes), pour régler la vitesse :
+          <input type="number" id="dur" min="1" max="240" value="30" inputmode="numeric">
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-go" disabled>Afficher sur la télé</button>
+        <button type="button" id="btn-fs0">Plein écran</button>
+      </div>
+      <div class="keys">
+        <h2>Touches pendant l’affichage</h2>
+        <div><kbd>Espace</kbd> défilement lent automatique : lecture / pause</div>
+        <div><kbd>→</kbd> ou <kbd>Page suiv.</kbd> paragraphe suivant &nbsp; · &nbsp; <kbd>←</kbd> ou <kbd>Page préc.</kbd> paragraphe précédent</div>
+        <div><kbd>↑</kbd> <kbd>↓</kbd> vitesse du défilement + / − &nbsp; · &nbsp; <kbd>+</kbd> <kbd>−</kbd> taille du texte</div>
+        <div><kbd>Début</kbd> retour au début &nbsp; · &nbsp; <kbd>F</kbd> plein écran (ou <kbd>F11</kbd>) &nbsp; · &nbsp; <kbd>M</kbd> retour à cet écran</div>
+        <div class="meta" style="margin-top:0.4rem">Une télécommande de présentation (pages suivante / précédente) fonctionne aussi. Le texte reste enregistré sur cet ordinateur.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Affichage ===== -->
+  <div id="tv" aria-live="off">
+    <div id="content"></div>
+    <div id="bar"></div>
+    <div id="state"></div>
+    <div id="toast"></div>
+    <div id="hud">
+      <span><kbd>Espace</kbd> lecture/pause</span>
+      <span><kbd>←</kbd><kbd>→</kbd> paragraphe</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> vitesse</span>
+      <span><kbd>+</kbd><kbd>−</kbd> taille</span>
+      <span><kbd>Début</kbd> départ</span>
+      <button type="button" id="btn-fs">Plein écran (F)</button>
+      <button type="button" id="btn-back">Retour au texte (M)</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'tv_state_v1';
+  var txt = $('txt'), meta = $('meta'), btnGo = $('btn-go'), durEl = $('dur');
+  var tv = $('tv'), content = $('content'), toastEl = $('toast'), stateEl = $('state'), bar = $('bar');
+
+  var paras = [];            // éléments .para
+  var tops = [];             // position (px) cible de chaque paragraphe
+  var pos = 0, maxPos = 0;   // décalage courant (px), maximum
+  var playing = false, tween = null, lastT = 0;
+  var fontPx = 72, lpm = 12; // taille (px), vitesse (lignes par minute)
+  var uiTimer = null, toastTimer = null, wakeLock = null, curIdx = -1;
+
+  function focusY() { return tv.clientHeight * 0.30; }
+  function lineH() { return fontPx * 1.4; }
+  function pxPerSec() { return lpm * lineH() / 60; }
+
+  // ---------- texte ----------
+  function splitParas(s) {
+    s = (s || '').replace(/\r\n?/g, '\n').trim();
+    if (!s) return [];
+    var parts = /\n\s*\n/.test(s) ? s.split(/\n\s*\n+/) : s.split(/\n+/);
+    return parts.map(function (p) { return p.replace(/[ \t]+\n/g, '\n').trim(); }).filter(Boolean);
+  }
+  function words(s) { var m = (s || '').trim().match(/\S+/g); return m ? m.length : 0; }
+  function refreshMeta() {
+    var n = words(txt.value), p = splitParas(txt.value).length;
+    meta.textContent = n ? (p + ' paragraphes · ' + n + ' mots · ≈ ' + Math.round(n / 130) + '–' + Math.round(n / 110) + ' min de parole') : '';
+    btnGo.disabled = !n;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ t: txt.value, f: fontPx, l: lpm, d: durEl.value })); } catch (e) {} }
+  function load() {
+    var o = null, hasFont = false;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (o) { txt.value = o.t || ''; if (o.f) { fontPx = o.f; hasFont = true; } if (o.l) lpm = o.l; if (o.d) durEl.value = o.d; }
+    if (!hasFont) fontPx = Math.round(Math.min(110, Math.max(44, window.innerHeight / 14)));
+  }
+
+  $('btn-sample').addEventListener('click', function () {
+    fetch('test/discours-test-anglais.txt', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+      txt.value = t; refreshMeta(); save();
+    }).catch(function () { alert('Impossible de charger le texte de test (connexion Internet ?).'); });
+  });
+  $('btn-file').addEventListener('click', function () { $('file').click(); });
+  function readFile(f) {
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { txt.value = String(r.result).replace(/^\uFEFF/, ''); refreshMeta(); save(); };
+    r.readAsText(f, 'UTF-8');
+  }
+  $('file').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
+  $('btn-clear').addEventListener('click', function () { txt.value = ''; refreshMeta(); save(); txt.focus(); });
+  txt.addEventListener('input', function () { refreshMeta(); save(); });
+  durEl.addEventListener('change', save);
+  var setup = $('setup');
+  ['dragover', 'dragenter'].forEach(function (ev) { setup.addEventListener(ev, function (e) { e.preventDefault(); txt.style.outline = '3px dashed #ffe566'; }); });
+  ['dragleave', 'drop'].forEach(function (ev) { setup.addEventListener(ev, function () { txt.style.outline = ''; }); });
+  setup.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+
+  // ---------- affichage ----------
+  function applyFont() { document.documentElement.style.setProperty('--fs', fontPx + 'px'); }
+  function build() {
+    var list = splitParas(txt.value);
+    content.innerHTML = '<div class="pad-top"></div>';
+    paras = list.map(function (p, i) {
+      var d = document.createElement('div'); d.className = 'para'; d.textContent = p; content.appendChild(d); return d;
+    });
+    var pb = document.createElement('div'); pb.className = 'pad-bot'; content.appendChild(pb);
+    layout();
+  }
+  function layout() {
+    var ratio = maxPos > 0 ? pos / maxPos : 0;
+    tops = paras.map(function (p) { return p.offsetTop - focusY(); });
+    var last = paras[paras.length - 1];
+    maxPos = last ? Math.max(0, last.offsetTop + last.offsetHeight - focusY() - lineH() * 0.2) : 0;
+    pos = Math.min(maxPos, Math.max(0, pos));
+    render();
+  }
+  function curIndex() {
+    var idx = 0;
+    for (var i = 0; i < tops.length; i++) { if (tops[i] <= pos + 3) idx = i; else break; }
+    return idx;
+  }
+  function render() {
+    content.style.transform = 'translate3d(0,' + (-pos).toFixed(1) + 'px,0)';
+    var c = curIndex();
+    if (c !== curIdx) { if (paras[curIdx]) paras[curIdx].classList.remove('cur'); if (paras[c]) paras[c].classList.add('cur'); curIdx = c; }
+    bar.style.width = (maxPos ? pos / maxPos * 100 : 0) + '%';
+    var remain = maxPos ? Math.max(0, (maxPos - pos) / pxPerSec()) : 0;
+    stateEl.textContent = (playing ? '▶ ' : '⏸ ') + 'Paragraphe ' + (c + 1) + '/' + paras.length + ' · ' + Math.round(lpm) + ' lignes/min' + (playing && remain ? ' · reste ≈ ' + Math.ceil(remain / 60) + ' min' : '');
+  }
+  function toast(s) { toastEl.textContent = s; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 1400); }
+  function showUi() { tv.classList.add('show-ui'); clearTimeout(uiTimer); uiTimer = setTimeout(function () { tv.classList.remove('show-ui'); }, 4000); }
+
+  function frame(t) {
+    var dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+    if (tween) {
+      var d = tween.to - pos;
+      if (Math.abs(d) < 0.6) { pos = tween.to; tween = null; } else { pos += d * (1 - Math.pow(0.0008, dt)); }
+      render();
+    } else if (playing) {
+      pos += pxPerSec() * dt;
+      if (pos >= maxPos) { pos = maxPos; playing = false; toast('Fin du texte'); }
+      render();
+    }
+    requestAnimationFrame(frame);
+  }
+  function clamp(v) { return Math.max(0, Math.min(maxPos, v)); }
+  function goPara(delta) {
+    tween = null; var c = curIndex(), target;
+    if (delta > 0) { target = null; for (var i = 0; i < tops.length; i++) { if (tops[i] > pos + 3) { target = tops[i]; break; } } if (target === null) target = maxPos; }
+    else { target = 0; for (var j = tops.length - 1; j >= 0; j--) { if (tops[j] < pos - 3) { target = tops[j]; break; } } }
+    tween = { to: clamp(target) };
+  }
+  function setPlaying(v) { playing = v; if (v && pos >= maxPos - 1) pos = 0; toast(playing ? '▶ Défilement' : '⏸ Pause'); render(); }
+  function setSpeed(d) { lpm = Math.max(1, Math.min(60, Math.round((lpm + d) * 2) / 2)); toast('Vitesse : ' + lpm + ' lignes/min'); render(); save(); }
+  function setSize(f) {
+    var anchor = curIndex(), within = pos - (tops[anchor] || 0);
+    fontPx = Math.max(30, Math.min(220, Math.round(fontPx * f))); applyFont(); layout();
+    pos = clamp((tops[anchor] || 0) + within * f); tween = null; render(); toast('Taille : ' + fontPx + ' px'); save();
+  }
+  function toStart() { tween = null; playing = false; pos = 0; render(); toast('Début'); }
+
+  function isFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function toggleFs() {
+    var el = document.documentElement;
+    if (isFs()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+    else { var f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) Promise.resolve(f.call(el)).catch(function () { toast('Plein écran refusé : utilisez F11'); }); else toast('Utilisez F11'); }
+  }
+  function requestWake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); }
+
+  function start() {
+    if (!words(txt.value)) return;
+    save(); applyFont(); document.body.classList.add('is-tv'); playing = false; pos = 0; tween = null; curIdx = -1;
+    build();
+    var mins = parseFloat(durEl.value);
+    if (mins > 0 && maxPos > 0) { lpm = Math.max(1, Math.min(60, Math.round(maxPos / lineH() / mins * 2) / 2)); }
+    render(); showUi(); requestWake();
+    toast('Espace : lecture · → : paragraphe suivant');
+  }
+  function back() { playing = false; document.body.classList.remove('is-tv'); if (isFs()) toggleFs(); txt.focus(); }
+
+  $('btn-go').addEventListener('click', start);
+  $('btn-fs0').addEventListener('click', toggleFs);
+  $('btn-fs').addEventListener('click', toggleFs);
+  $('btn-back').addEventListener('click', back);
+  document.addEventListener('mousemove', function () { if (document.body.classList.contains('is-tv')) showUi(); });
+  tv.addEventListener('wheel', function (e) { e.preventDefault(); tween = null; pos = clamp(pos + e.deltaY); render(); }, { passive: false });
+  window.addEventListener('resize', function () { if (document.body.classList.contains('is-tv')) layout(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.body.classList.contains('is-tv')) requestWake(); });
+
+  document.addEventListener('keydown', function (e) {
+    if (!document.body.classList.contains('is-tv')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, used = true;
+    if (k === ' ' || k === 'Spacebar') setPlaying(!playing);
+    else if (k === 'ArrowRight' || k === 'PageDown') goPara(1);
+    else if (k === 'ArrowLeft' || k === 'PageUp') goPara(-1);
+    else if (k === 'ArrowUp') setSpeed(1);
+    else if (k === 'ArrowDown') setSpeed(-1);
+    else if (k === '+' || k === '=' || k === 'Add') setSize(1.1);
+    else if (k === '-' || k === '_' || k === 'Subtract') setSize(1 / 1.1);
+    else if (k === 'Home') toStart();
+    else if (k === 'End') { tween = { to: maxPos }; }
+    else if (k === 'f' || k === 'F') toggleFs();
+    else if (k === 'm' || k === 'M' || k === 'Backspace') back();
+    else used = false;
+    if (used) { e.preventDefault(); showUi(); }
+  });
+
+  window.__tv = { start: start, get pos() { return pos; }, get maxPos() { return maxPos; }, get cur() { return curIndex(); }, get lpm() { return lpm; }, get fontPx() { return fontPx; }, get playing() { return playing; }, get n() { return paras.length; } };
+
+  load(); applyFont(); refreshMeta();
+  requestAnimationFrame(function (t) { lastT = t; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
