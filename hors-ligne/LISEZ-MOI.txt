@@ -8,7 +8,7 @@ Contenu du dossier
 
 Utilisation
 1. Double-cliquez sur Affichage-TV-hors-ligne.html.
-2. Collez votre texte anglais, ou cliquez sur « Charger le texte de test », ou sur « Charger un fichier .txt… ».
+2. Collez votre texte anglais, ou cliquez sur « Charger le texte de test », ou sur « Charger un fichier Word ou .txt… » (ou glissez le fichier sur la page). Les fichiers Word .docx et les fichiers texte .txt sont acceptés, quel que soit leur encodage. Un ancien fichier .doc doit d’abord être enregistré au format .docx.
 3. Indiquez la durée du discours (pour la vitesse), puis cliquez sur « Afficher sur la télé ».
 4. Appuyez sur F (ou F11) pour le plein écran.
 5. Pendant l'affichage :

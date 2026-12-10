@@ -76,3 +76,11 @@ Texte de test (fictif) : `test/discours-test-anglais.txt`, `test/discours-test-g
 - Dossier .zip (page + textes de test + LISEZ-MOI) : https://hpar33.github.io/sous-titres-live/hors-ligne/Affichage-TV-hors-ligne.zip
 
 Un seul fichier HTML, tout est inclus (texte de test compris). Téléchargez-le sur le PC et ouvrez-le par double-clic dans Chrome ou Edge. Les réglages sont enregistrés sur le PC ; si le navigateur bloque cet enregistrement, la page fonctionne quand même.
+
+## Charger un fichier Word (.docx)
+
+Sur la page TV, le bouton « Charger un fichier Word ou .txt… » (ou le glisser-déposer) accepte les fichiers Word **.docx** et les fichiers texte **.txt**. Tout est lu dans le navigateur, rien n'est envoyé sur un serveur.
+
+- Si le document Word est un tableau à deux colonnes (grec / anglais), seule la colonne anglaise est gardée, et la page le signale.
+- Les fichiers texte sont lus quel que soit leur encodage (UTF-8, UTF-16, Windows-1252, Windows-1253 pour le grec).
+- Un ancien fichier **.doc** n'est pas lisible : dans Word, « Fichier → Enregistrer sous » → « Document Word (*.docx) ».

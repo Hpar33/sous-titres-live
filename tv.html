@@ -24,6 +24,9 @@
     textarea { width: 100%; height: 38vh; min-height: 11rem; background: var(--panel); color: var(--ink); border: 1px solid #3a3a3a; border-radius: 0.8rem; padding: 0.8rem; font: 1.05rem/1.45 system-ui, "Segoe UI", Arial, sans-serif; resize: vertical; }
     .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.7rem 0; }
     .meta { color: var(--muted); font-size: 0.95rem; }
+    #filemsg { display: none; margin: 0.2rem 0 0.4rem; padding: 0.55rem 0.8rem; border-radius: 0.6rem; font-size: 0.95rem; line-height: 1.45; }
+    #filemsg.is-ok { display: block; background: #0f2418; border: 1px solid #2c6b4c; color: #b8f0cf; }
+    #filemsg.is-error { display: block; background: #2c1010; border: 1px solid #7a2a2a; color: #ffd0d0; }
     #btn-go { background: var(--gold); color: #000; border: 0; font-weight: 700; font-size: 1.35rem; padding: 0.85rem 2rem; }
     #btn-go:disabled { opacity: 0.4; cursor: not-allowed; }
     label.dur { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted); }
@@ -58,15 +61,16 @@
   <div id="setup">
     <div class="wrap">
       <h1>Affichage TV du texte traduit</h1>
-      <p class="lead">Collez la traduction anglaise ci-dessous (ou chargez un fichier .txt), puis lancez l’affichage. Séparez les paragraphes par une ligne vide.</p>
+      <p class="lead">Collez la traduction anglaise ci-dessous (ou chargez un fichier Word .docx ou un fichier .txt), puis lancez l’affichage. Séparez les paragraphes par une ligne vide.</p>
       <textarea id="txt" lang="en" spellcheck="false" placeholder="Collez ici le texte anglais…"></textarea>
       <div class="row">
         <button type="button" id="btn-sample">Charger le texte de test</button>
-        <button type="button" id="btn-file">Charger un fichier .txt…</button>
+        <button type="button" id="btn-file">Charger un fichier Word ou .txt…</button>
         <button type="button" id="btn-clear">Effacer</button>
-        <input type="file" id="file" accept=".txt,text/plain" hidden>
+        <input type="file" id="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
         <span class="meta" id="meta"></span>
       </div>
+      <p id="filemsg" role="status" aria-live="polite"></p>
       <div class="row">
         <label class="dur">Durée du discours (minutes), pour régler la vitesse :
           <input type="number" id="dur" min="1" max="240" value="30" inputmode="numeric">
@@ -151,14 +155,257 @@
     }).catch(function () { alert('Impossible de charger le texte de test (connexion Internet ?).'); });
   });
   $('btn-file').addEventListener('click', function () { $('file').click(); });
+  // ---------- import de fichiers : Word (.docx) et texte avec détection d'encodage ----------
+  var fileMsg = $('filemsg');
+  function showFileMsg(s, isError) {
+    fileMsg.textContent = s || '';
+    fileMsg.className = s ? (isError ? 'is-error' : 'is-ok') : '';
+  }
+
+  // Encodage des fichiers texte
+  function decodeTextBytes(buf) {
+    var u8 = new Uint8Array(buf), enc = 'UTF-8', text;
+    if (u8.length >= 3 && u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) {
+      text = new TextDecoder('utf-8').decode(u8.subarray(3));
+    } else if (u8.length >= 2 && u8[0] === 0xFF && u8[1] === 0xFE) {
+      text = new TextDecoder('utf-16le').decode(u8.subarray(2)); enc = 'UTF-16';
+    } else if (u8.length >= 2 && u8[0] === 0xFE && u8[1] === 0xFF) {
+      text = new TextDecoder('utf-16be').decode(u8.subarray(2)); enc = 'UTF-16';
+    } else {
+      // UTF-16 sans marque : beaucoup d'octets nuls
+      var zerosOdd = 0, zerosEven = 0, n = Math.min(u8.length, 4000);
+      for (var i = 0; i < n; i++) { if (u8[i] === 0) { if (i % 2) zerosOdd++; else zerosEven++; } }
+      if (n > 20 && (zerosOdd + zerosEven) > n * 0.2) {
+        enc = 'UTF-16';
+        text = new TextDecoder(zerosOdd >= zerosEven ? 'utf-16le' : 'utf-16be').decode(u8);
+      } else {
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(u8);
+        } catch (e) {
+          // Pas de l'UTF-8 : ANSI Windows. Grec (Windows-1253) ou occidental (Windows-1252) ?
+          var greekish = 0, asciiLetters = 0;
+          for (var j = 0; j < u8.length; j++) {
+            var b = u8[j];
+            if ((b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A)) asciiLetters++;
+            else if ((b >= 0xC1 && b <= 0xD1) || (b >= 0xD3 && b <= 0xD9) || (b >= 0xDC && b <= 0xDF) || (b >= 0xE1 && b <= 0xF9) || (b >= 0xFC && b <= 0xFE)) greekish++;
+          }
+          if (greekish > 0 && greekish > 0.35 * (greekish + asciiLetters)) {
+            text = new TextDecoder('windows-1253').decode(u8); enc = 'Windows-1253 (grec)';
+          } else {
+            text = new TextDecoder('windows-1252').decode(u8); enc = 'Windows-1252 (ANSI)';
+          }
+        }
+      }
+    }
+    text = text.replace(/^\uFEFF/, '');
+    return { text: text, enc: enc };
+  }
+
+  // Lecture d'une archive ZIP (format .docx)
+  function findEocd(dv) {
+    var min = Math.max(0, dv.byteLength - 22 - 65535);
+    for (var i = dv.byteLength - 22; i >= min; i--) { if (dv.getUint32(i, true) === 0x06054b50) return i; }
+    return -1;
+  }
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('navigateur trop ancien');
+    var ds = new DecompressionStream('deflate-raw');
+    var stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function zipRead(buf, wanted) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf);
+    var eocd = findEocd(dv);
+    if (eocd < 0) throw new Error('zip');
+    var count = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true);
+    var dec = new TextDecoder('utf-8');
+    for (var k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip');
+      var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      var nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      if (name === wanted) {
+        var lnlen = dv.getUint16(lho + 26, true), lxlen = dv.getUint16(lho + 28, true);
+        var start = lho + 30 + lnlen + lxlen;
+        var data = u8.subarray(start, start + csize);
+        if (method === 0) return data;
+        if (method === 8) return inflateRaw(data);
+        throw new Error('compression ' + method);
+      }
+      p += 46 + nlen + xlen + clen;
+    }
+    return null;
+  }
+
+  // Lecture de word/document.xml
+  var W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  var MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+  function wKids(el, name) {
+    var out = [];
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (c.namespaceURI === W_NS && c.localName === name) out.push(c); }
+    return out;
+  }
+  // texte d'un paragraphe ; renvoie une liste de morceaux (coupés aux sauts de page)
+  function paraPieces(p) {
+    var pieces = [''];
+    (function walk(node) {
+      for (var c = node.firstElementChild; c; c = c.nextElementSibling) {
+        if (c.namespaceURI === MC_NS && c.localName === 'AlternateContent') { var ch = c.firstElementChild; if (ch) walk(ch); continue; }  // pas de doublon (Choice + Fallback)
+        if (c.namespaceURI !== W_NS) { walk(c); continue; }  // zones de texte, liens hypertexte d'autres espaces de noms
+        var n = c.localName;
+        if (n === 'del' || n === 'moveFrom') continue;          // texte supprimé (suivi des modifications)
+        if (n === 't') { pieces[pieces.length - 1] += c.textContent; continue; }
+        if (n === 'delText' || n === 'instrText') continue;
+        if (n === 'tab' || n === 'ptab') { pieces[pieces.length - 1] += ' '; continue; }
+        if (n === 'br') {
+          if (c.getAttributeNS(W_NS, 'type') === 'page') pieces.push('');
+          else pieces[pieces.length - 1] += '\n';
+          continue;
+        }
+        if (n === 'cr') { pieces[pieces.length - 1] += '\n'; continue; }
+        if (n === 'noBreakHyphen') { pieces[pieces.length - 1] += '-'; continue; }
+        if (n === 'sym') {
+          var ch = parseInt(c.getAttributeNS(W_NS, 'char') || '', 16);
+          if (ch >= 0xF020 && ch <= 0xF0FF) pieces[pieces.length - 1] += String.fromCharCode(ch - 0xF000);
+          continue;
+        }
+        if (n === 'pPr' || n === 'rPr') continue;
+        walk(c);
+      }
+    })(p);
+    return pieces.map(function (s) { return s.replace(/[ \t]+\n/g, '\n').trim(); }).filter(Boolean);
+  }
+  // paragraphes d'un bloc (corps, cellule) dans l'ordre ; les tableaux imbriqués sont lus aussi
+  function blockParagraphs(container, out, tables) {
+    for (var c = container.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.namespaceURI !== W_NS) continue;
+      if (c.localName === 'p') {
+        var pcs = paraPieces(c);
+        for (var i = 0; i < pcs.length; i++) out.push(pcs[i]);
+      } else if (c.localName === 'tbl') {
+        tables.push(c);
+        out.push({ table: c });
+      } else if (c.localName === 'sdt') {
+        var sc = wKids(c, 'sdtContent')[0]; if (sc) blockParagraphs(sc, out, tables);
+      }
+    }
+  }
+  function cellText(tc) {
+    var out = [], tables = [];
+    blockParagraphs(tc, out, tables);
+    return out.filter(function (x) { return typeof x === 'string'; });
+  }
+  function tableRows(tbl) {
+    var rows = [];
+    (function collect(t) {
+      wKids(t, 'tr').forEach(function (tr) {
+        var cells = wKids(tr, 'tc').map(function (tc) { return cellText(tc); });
+        rows.push(cells);
+      });
+    })(tbl);
+    return rows;
+  }
+  function scriptCounts(s) {
+    var g = (s.match(/[\u0370-\u03FF\u1F00-\u1FFF]/g) || []).length;
+    var l = (s.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    return { g: g, l: l, greek: g > 0 && g > l };
+  }
+  var EN_HEAD = /^\s*(english|anglais|translation|traduction anglaise|en)\b/i;
+  var EL_HEAD = /^\s*(\u03B5\u03BB\u03BB\u03B7\u03BD\u03B9\u03BA|greek|grec)/i;
+  // Analyse un tableau : renvoie {bilingual, enCol, rows}
+  function analyseTable(tbl) {
+    var rows = tableRows(tbl);
+    var twoCol = rows.length > 0 && rows.every(function (r) { return r.length === 2; });
+    if (!twoCol) return { bilingual: false, rows: rows };
+    var col0 = rows.map(function (r) { return r[0].join(' '); }).join(' ');
+    var col1 = rows.map(function (r) { return r[1].join(' '); }).join(' ');
+    var a = scriptCounts(col0), b = scriptCounts(col1);
+    var head0 = rows[0][0].join(' '), head1 = rows[0][1].join(' ');
+    var enCol = -1;
+    if (EN_HEAD.test(head1) && !EN_HEAD.test(head0)) enCol = 1;
+    else if (EN_HEAD.test(head0) && !EN_HEAD.test(head1)) enCol = 0;
+    if (enCol < 0) {
+      if (a.greek && !b.greek && b.l > 0) enCol = 1;
+      else if (b.greek && !a.greek && a.l > 0) enCol = 0;
+    }
+    return { bilingual: enCol >= 0, enCol: enCol, rows: rows, head0: head0, head1: head1 };
+  }
+  function isHeaderRow(r, enCol) {
+    var other = enCol === 1 ? 0 : 1;
+    return EN_HEAD.test(r[enCol].join(' ')) && EL_HEAD.test(r[other].join(' ')) || (EN_HEAD.test(r[enCol].join(' ')) && r[enCol].join(' ').length < 30 && EL_HEAD.test(r[other].join(' ')));
+  }
+  function docxToText(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('xml');
+    var body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
+    if (!body) throw new Error('body');
+    var items = [], tables = [];
+    blockParagraphs(body, items, tables);
+    var info = tables.map(analyseTable);
+    var bilingual = info.some(function (t) { return t.bilingual; });
+    var paras = [], skippedGreek = 0;
+    var ti = 0;
+    items.forEach(function (it) {
+      if (typeof it === 'string') {
+        // document bilingue : on écarte les paragraphes hors tableau écrits en grec
+        if (bilingual) {
+          var sc = scriptCounts(it);
+          if (sc.greek || (sc.g > 0 && it.indexOf(' / ') >= 0)) { skippedGreek++; return; }  // paragraphe grec, ou titre de partie trilingue « FR / EL — EN »
+        }
+        paras.push(it); return;
+      }
+      var t = info[ti++];
+      if (t.bilingual) {
+        t.rows.forEach(function (r, ri) {
+          if (ri === 0 && isHeaderRow(r, t.enCol)) return;
+          r[t.enCol].forEach(function (p) { paras.push(p); });
+        });
+      } else {
+        t.rows.forEach(function (r) { r.forEach(function (cell) { cell.forEach(function (p) { paras.push(p); }); }); });
+      }
+    });
+    return { text: paras.join('\n\n'), bilingual: bilingual, paras: paras.length, skippedGreek: skippedGreek };
+  }
+  async function readDocx(buf) {
+    var data = await zipRead(buf, 'word/document.xml');
+    if (!data) throw new Error('pas de document.xml');
+    return docxToText(new TextDecoder('utf-8').decode(data));
+  }
+
+  function startsWith(u8, arr) { for (var i = 0; i < arr.length; i++) { if (u8[i] !== arr[i]) return false; } return true; }
   function readFile(f) {
     if (!f) return;
-    var r = new FileReader();
-    r.onload = function () { txt.value = String(r.result).replace(/^\uFEFF/, ''); refreshMeta(); save(); };
-    r.readAsText(f, 'UTF-8');
+    showFileMsg('');
+    f.arrayBuffer().then(function (buf) {
+      var u8 = new Uint8Array(buf), name = (f.name || '').toLowerCase();
+      if (startsWith(u8, [0xD0, 0xCF, 0x11, 0xE0])) {
+        showFileMsg('Ce fichier est un ancien document Word (.doc). Dans Word, ouvrez-le puis faites « Fichier → Enregistrer sous » et choisissez le format « Document Word (*.docx) ». Vous pouvez aussi copier-coller le texte directement dans la zone ci-dessus.', true);
+        return;
+      }
+      if (startsWith(u8, [0x50, 0x4B, 0x03, 0x04]) || /\.docx$/.test(name)) {
+        return readDocx(buf).then(function (res) {
+          if (!res.text.trim()) { showFileMsg('Ce document Word ne contient pas de texte.', true); return; }
+          txt.value = res.text; refreshMeta(); save();
+          var m = 'Fichier Word « ' + f.name + ' » chargé : ' + res.paras + ' paragraphes.';
+          if (res.bilingual) m += ' Tableau à deux colonnes détecté (grec / anglais) : seule la colonne anglaise a été gardée' + (res.skippedGreek ? ', et ' + res.skippedGreek + ' paragraphe(s) en grec (ou titres trilingues) hors tableau ont été écartés' : '') + '.';
+          showFileMsg(m, false);
+        }).catch(function () {
+          showFileMsg('Impossible de lire ce fichier Word. S’il s’agit d’un .doc, enregistrez-le au format .docx. Sinon, copiez-collez le texte dans la zone ci-dessus.', true);
+        });
+      }
+      if (/\.(pdf|rtf|odt|pages)$/.test(name)) {
+        showFileMsg('Ce type de fichier n’est pas pris en charge. Utilisez un fichier Word (.docx) ou un fichier texte (.txt), ou copiez-collez le texte.', true);
+        return;
+      }
+      var d = decodeTextBytes(buf);
+      txt.value = d.text.replace(/\r\n?/g, '\n'); refreshMeta(); save();
+      showFileMsg('Fichier « ' + f.name + ' » chargé (encodage détecté : ' + d.enc + ').', false);
+    }).catch(function () { showFileMsg('Impossible de lire ce fichier.', true); });
   }
+
   $('file').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
-  $('btn-clear').addEventListener('click', function () { txt.value = ''; refreshMeta(); save(); txt.focus(); });
+  $('btn-clear').addEventListener('click', function () { txt.value = ''; refreshMeta(); save(); showFileMsg(''); txt.focus(); });
   txt.addEventListener('input', function () { refreshMeta(); save(); });
   durEl.addEventListener('change', save);
   var setup = $('setup');
