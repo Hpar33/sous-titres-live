@@ -84,3 +84,7 @@ Sur la page TV, le bouton « Charger un fichier Word ou .txt… » (ou le glisse
 - Si le document Word est un tableau à deux colonnes (grec / anglais), seule la colonne anglaise est gardée, et la page le signale.
 - Les fichiers texte sont lus quel que soit leur encodage (UTF-8, UTF-16, Windows-1252, Windows-1253 pour le grec).
 - Un ancien fichier **.doc** n'est pas lisible : dans Word, « Fichier → Enregistrer sous » → « Document Word (*.docx) ».
+
+## Mode 2 colonnes (côte à côte)
+
+Sur la page TV, choisissez **2 colonnes (côte à côte)** sur l’écran de départ. Chargez un fichier Word bilingue (tableau à 2 colonnes), ou collez / chargez un texte pour chaque colonne. « Charger le texte de test » met le grec à gauche et l’anglais à droite. Les paragraphes des deux langues restent toujours en face l’un de l’autre, et les mêmes touches fonctionnent (**→ / ←** : paire suivante / précédente).

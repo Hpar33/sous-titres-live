@@ -22,4 +22,11 @@ Utilisation
    Début = retour au début
    M = retour à l'écran du texte
 
+Mode 2 colonnes (côte à côte)
+- Sur l’écran de départ, choisissez « 2 colonnes (côte à côte) ».
+- Chargez un fichier Word bilingue (tableau à 2 colonnes) avec « Charger un fichier Word bilingue », ou collez / chargez un texte pour chaque colonne.
+- « Inverser gauche / droite » échange les deux colonnes. Les étiquettes (Ελληνικά, English…) sont facultatives.
+- « Charger le texte de test » charge le discours de test : grec à gauche, anglais à droite.
+- Les mêmes touches que le mode 1 colonne fonctionnent ; → / ← passent à la paire de paragraphes suivante / précédente.
+
 Conseil : gardez le dossier sur le PC (par exemple sur le Bureau) et créez un raccourci vers le fichier .html.

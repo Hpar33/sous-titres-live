@@ -35,6 +35,25 @@
     .keys h2 { font-size: 1rem; color: var(--gold); margin-bottom: 0.3rem; }
     kbd { background: #2a2a2a; border: 1px solid #444; border-bottom-width: 2px; border-radius: 0.35rem; padding: 0.05rem 0.45rem; font: 0.92em ui-monospace, Consolas, monospace; color: #fff; }
 
+    /* ---------- mode 2 colonnes : écran de départ ---------- */
+    .modesel { display: inline-flex; background: var(--panel); border: 1px solid #3a3a3a; border-radius: 999px; padding: 0.2rem; margin: 0 0 1rem; }
+    .modesel button { border: 0; background: transparent; border-radius: 999px; padding: 0.5rem 1.3rem; font-weight: 600; }
+    .modesel button[aria-pressed="true"] { background: var(--gold); color: #000; }
+    #two { display: none; }
+    body.two #two { display: block; }
+    body.two #one { display: none; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+    .colbox h2 { font-size: 1rem; color: var(--gold); margin-bottom: 0.4rem; }
+    .colbox textarea { height: 30vh; }
+    .colbox .row { margin: 0.4rem 0 0.2rem; }
+    .colbox .meta { font-size: 0.88rem; }
+    .lblrow { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin: 0.7rem 0; }
+    .lblrow label { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted); }
+    .lblrow input { width: 11rem; background: var(--panel); color: var(--ink); border: 1px solid #3a3a3a; border-radius: 0.5rem; padding: 0.4rem 0.6rem; font: inherit; }
+    .warn2 { display: none; margin: 0.5rem 0; padding: 0.55rem 0.8rem; border-radius: 0.6rem; background: #2e2408; border: 1px solid #8a6d1a; color: #ffe9a8; font-size: 0.95rem; line-height: 1.45; }
+    .warn2.on { display: block; }
+
     /* ---------- affichage TV ---------- */
     #tv { position: fixed; inset: 0; background: #000; display: none; overflow: hidden; cursor: none; }
     body.is-tv #tv { display: block; }
@@ -61,6 +80,25 @@
     body.light #bar { background: #555; }
     body.light #hud { background: linear-gradient(transparent, rgba(255,255,255,0.95) 55%); color: #222; }
     body.light #hud button { background: #eee; color: #111; border-color: #999; }
+
+    /* ---------- affichage TV : 2 colonnes côte à côte ---------- */
+    .prow { position: relative; width: var(--col-w, 76vw); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw;
+            font-size: var(--fs2, 50px); line-height: 1.32; font-weight: 600; }
+    .prow .cell { position: relative; min-width: 0; padding: 0 0 0.85em; white-space: pre-line; overflow-wrap: break-word; color: #fff; opacity: 0.5; transition: opacity 0.35s; }
+    .prow.cur .cell { opacity: 1; }
+    .prow::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.22); }
+    #colhead { position: absolute; top: 0; left: 0; right: 0; display: none; z-index: 2; background: #000; padding: 1.1rem 0 0.6rem; }
+    body.two-tv #colhead.has { display: block; }
+    #colhead .in { position: relative; width: var(--col-w, 76vw); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; border-bottom: 2px solid rgba(255,255,255,0.22); padding-bottom: 0.5rem; }
+    #colhead .in::before { content: ""; position: absolute; top: 0; bottom: 0.5rem; left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.22); }
+    #colhead .h { text-align: center; font-size: 1.6rem; font-weight: 700; letter-spacing: 0.04em; color: var(--gold); min-height: 1.2em; }
+    body.two-tv #content .pad-top { height: 30vh; }
+    body.light .prow .cell { color: #4a4a4a; opacity: 1; }
+    body.light .prow.cur .cell { color: #000; }
+    body.light .prow::before, body.light #colhead .in::before { background: rgba(0,0,0,0.25); }
+    body.light #colhead { background: #fff; }
+    body.light #colhead .in { border-bottom-color: rgba(0,0,0,0.25); }
+    body.light #colhead .h { color: #7a5c00; }
   </style>
 </head>
 <body>
@@ -68,6 +106,11 @@
   <div id="setup">
     <div class="wrap">
       <h1>Affichage TV du texte traduit</h1>
+      <div class="modesel" role="group" aria-label="Disposition de l’écran">
+        <button type="button" id="mode-1" aria-pressed="true">1 colonne</button>
+        <button type="button" id="mode-2" aria-pressed="false">2 colonnes (côte à côte)</button>
+      </div>
+      <div id="one">
       <p class="lead">Collez la traduction anglaise ci-dessous (ou chargez un fichier Word .docx ou un fichier .txt), puis lancez l’affichage. Séparez les paragraphes par une ligne vide.</p>
       <textarea id="txt" lang="en" spellcheck="false" placeholder="Collez ici le texte anglais…"></textarea>
       <div class="row">
@@ -76,6 +119,37 @@
         <button type="button" id="btn-clear">Effacer</button>
         <input type="file" id="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
         <span class="meta" id="meta"></span>
+      </div>
+      </div>
+      <div id="two">
+      <p class="lead">Deux langues côte à côte, paragraphe par paragraphe. Chargez <strong>un seul fichier Word bilingue</strong> (tableau à 2 colonnes), ou collez / chargez <strong>un texte par colonne</strong>. Séparez les paragraphes par une ligne vide, en gardant le même nombre de paragraphes des deux côtés.</p>
+      <div class="row">
+        <button type="button" id="btn-bi-docx">Charger un fichier Word bilingue (2 colonnes)…</button>
+        <button type="button" id="btn-sample2">Charger le texte de test</button>
+        <button type="button" id="btn-swap">Inverser gauche / droite</button>
+        <button type="button" id="btn-clear2">Effacer</button>
+        <input type="file" id="file-bi" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <input type="file" id="file-l" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+        <input type="file" id="file-r" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+      </div>
+      <div class="cols">
+        <div class="colbox" data-side="L">
+          <h2>Colonne de gauche</h2>
+          <textarea id="txt-l" spellcheck="false" placeholder="Collez ici le texte de gauche (ou glissez un fichier)…"></textarea>
+          <div class="row"><button type="button" id="btn-file-l">Charger un fichier Word ou .txt…</button><span class="meta" id="meta-l"></span></div>
+        </div>
+        <div class="colbox" data-side="R">
+          <h2>Colonne de droite</h2>
+          <textarea id="txt-r" spellcheck="false" placeholder="Collez ici le texte de droite (ou glissez un fichier)…"></textarea>
+          <div class="row"><button type="button" id="btn-file-r">Charger un fichier Word ou .txt…</button><span class="meta" id="meta-r"></span></div>
+        </div>
+      </div>
+      <div class="lblrow">
+        <label>Étiquette à gauche : <input type="text" id="lab-l" maxlength="40" placeholder="ex. Ελληνικά"></label>
+        <label>Étiquette à droite : <input type="text" id="lab-r" maxlength="40" placeholder="ex. English"></label>
+        <span class="meta">(laissez vide pour ne rien afficher en haut de la télé)</span>
+      </div>
+      <div class="warn2" id="warn2" role="status"></div>
       </div>
       <p id="filemsg" role="status" aria-live="polite"></p>
       <div class="row">
@@ -104,6 +178,7 @@
 
   <!-- ===== Affichage ===== -->
   <div id="tv" aria-live="off">
+    <div id="colhead"><div class="in"><div class="h" id="head-l"></div><div class="h" id="head-r"></div></div></div>
     <div id="content"></div>
     <div id="bar"></div>
     <div id="state"></div>
@@ -137,10 +212,14 @@
   var widthPct = 76;        // largeur de la colonne de texte, en % de la largeur de l’écran
   var MIN_W = 40, MAX_W = 98, W_STEP = 4;
   var light = false;        // false : blanc sur noir ; true : noir sur blanc
+  var mode = 1;             // 1 : une colonne ; 2 : deux colonnes côte à côte
+  var font2 = 0;            // taille du texte en mode 2 colonnes (0 = pas encore choisie)
+  var txtL = $('txt-l'), txtR = $('txt-r'), labL = $('lab-l'), labR = $('lab-r');
   var uiTimer = null, toastTimer = null, wakeLock = null, curIdx = -1;
 
   function focusY() { return tv.clientHeight * 0.30; }
-  function lineH() { return fontPx * 1.4; }
+  function curFont() { return mode === 2 ? font2 : fontPx; }
+  function lineH() { return curFont() * (mode === 2 ? 1.32 : 1.4); }
   function pxPerSec() { return lpm * lineH() / 60; }
 
   // ---------- texte ----------
@@ -152,21 +231,69 @@
   }
   function words(s) { var m = (s || '').trim().match(/\S+/g); return m ? m.length : 0; }
   function refreshMeta() {
+    if (mode === 2) { refreshMeta2(); return; }
     var n = words(txt.value), p = splitParas(txt.value).length;
     meta.textContent = n ? (p + ' paragraphes · ' + n + ' mots · ≈ ' + Math.round(n / 130) + '–' + Math.round(n / 110) + ' min de parole') : '';
     btnGo.disabled = !n;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ t: txt.value, f: fontPx, l: lpm, d: durEl.value, w: widthPct, c: light })); } catch (e) {} }
+  function colMeta(el, metaEl) {
+    var n = words(el.value), p = splitParas(el.value).length;
+    metaEl.textContent = n ? (p + ' paragraphes · ' + n + ' mots') : '';
+    return p;
+  }
+  function refreshMeta2() {
+    var pl = colMeta(txtL, $('meta-l')), pr = colMeta(txtR, $('meta-r'));
+    var nl = words(txtL.value), nr = words(txtR.value);
+    var w = $('warn2');
+    if (pl && pr && pl !== pr) {
+      w.textContent = 'Attention : ' + pl + ' paragraphes à gauche et ' + pr + ' à droite. Les paragraphes sont associés dans l’ordre ; en face d’un paragraphe sans correspondant, la case reste vide.';
+      w.classList.add('on');
+    } else w.classList.remove('on');
+    btnGo.disabled = !(nl || nr);
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ t: txt.value, f: fontPx, f2: font2 || undefined, l: lpm, d: durEl.value, w: widthPct, c: light,
+        m: mode, tl: txtL.value, tr: txtR.value, ll: labL.value, lr: labR.value }));
+    } catch (e) {}
+  }
+  function defaultFont2() { return Math.round(Math.min(64, Math.max(30, window.innerHeight / 21))); }
   function load() {
     var o = null, hasFont = false;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-    if (o) { txt.value = o.t || ''; if (o.f) { fontPx = o.f; hasFont = true; } if (o.l) lpm = o.l; if (o.d) durEl.value = o.d; if (o.w) widthPct = Math.max(MIN_W, Math.min(MAX_W, o.w)); if (o.c) light = true; }
+    if (o) {
+      txt.value = o.t || ''; if (o.f) { fontPx = o.f; hasFont = true; } if (o.f2) font2 = o.f2; if (o.l) lpm = o.l; if (o.d) durEl.value = o.d;
+      if (o.w) widthPct = Math.max(MIN_W, Math.min(MAX_W, o.w)); if (o.c) light = true;
+      if (o.m === 2) mode = 2;
+      txtL.value = o.tl || ''; txtR.value = o.tr || '';
+      labL.value = (o.ll !== undefined) ? o.ll : 'Ελληνικά'; labR.value = (o.lr !== undefined) ? o.lr : 'English';
+    } else { labL.value = 'Ελληνικά'; labR.value = 'English'; }
     if (!hasFont) fontPx = Math.round(Math.min(110, Math.max(44, window.innerHeight / 14)));
+    if (!font2) font2 = defaultFont2();
   }
+
+  // ---------- choix du mode ----------
+  function applyMode() {
+    document.body.classList.toggle('two', mode === 2);
+    $('mode-1').setAttribute('aria-pressed', mode === 1 ? 'true' : 'false');
+    $('mode-2').setAttribute('aria-pressed', mode === 2 ? 'true' : 'false');
+    refreshMeta();
+  }
+  $('mode-1').addEventListener('click', function () { mode = 1; applyMode(); save(); });
+  $('mode-2').addEventListener('click', function () { mode = 2; applyMode(); save(); });
 
   $('btn-sample').addEventListener('click', function () {
     fetch('test/discours-test-anglais.txt', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
       txt.value = t; refreshMeta(); save();
+    }).catch(function () { alert('Impossible de charger le texte de test (connexion Internet ?).'); });
+  });
+  $('btn-sample2').addEventListener('click', function () {
+    Promise.all(['test/discours-test-grec.txt', 'test/discours-test-anglais.txt'].map(function (u) {
+      return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); });
+    })).then(function (t) {
+      txtL.value = t[0]; txtR.value = t[1]; labL.value = 'Ελληνικά'; labR.value = 'English';
+      refreshMeta2(); save();
+      showFileMsg('Texte de test chargé : grec à gauche, anglais à droite (paragraphes alignés).', false);
     }).catch(function () { alert('Impossible de charger le texte de test (connexion Internet ?).'); });
   });
   $('btn-file').addEventListener('click', function () { $('file').click(); });
@@ -382,6 +509,36 @@
     });
     return { text: paras.join('\n\n'), bilingual: bilingual, paras: paras.length, skippedGreek: skippedGreek };
   }
+  // Document Word bilingue : renvoie les deux colonnes, appariées ligne par ligne
+  function docxToPair(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('xml');
+    var body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
+    if (!body) throw new Error('body');
+    var items = [], tables = [];
+    blockParagraphs(body, items, tables);
+    var found = false, L = [], R = [], headL = '', headR = '';
+    tables.forEach(function (tb) {
+      var rows = tableRows(tb);
+      if (!rows.length || !rows.every(function (r) { return r.length === 2; })) return;
+      found = true;
+      rows.forEach(function (r, ri) {
+        var a = r[0].join('\n').trim(), b = r[1].join('\n').trim();
+        if (ri === 0 && a.length < 40 && b.length < 40 && (EL_HEAD.test(a) || EN_HEAD.test(a) || EL_HEAD.test(b) || EN_HEAD.test(b))) {
+          if (!headL) { headL = a; headR = b; }
+          return;   // ligne d'en-tête du tableau
+        }
+        if (!a && !b) return;
+        L.push(a); R.push(b);
+      });
+    });
+    return { found: found, left: L, right: R, headL: headL, headR: headR };
+  }
+  async function readDocxPair(buf) {
+    var data = await zipRead(buf, 'word/document.xml');
+    if (!data) throw new Error('pas de document.xml');
+    return docxToPair(new TextDecoder('utf-8').decode(data));
+  }
   async function readDocx(buf) {
     var data = await zipRead(buf, 'word/document.xml');
     if (!data) throw new Error('pas de document.xml');
@@ -420,22 +577,111 @@
   }
 
   $('file').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
+
+  // ---------- mode 2 colonnes : chargement ----------
+  function setSide(side, text) {
+    (side === 'L' ? txtL : txtR).value = text; refreshMeta2(); save();
+  }
+  function loadSideFile(side, f) {
+    if (!f) return;
+    showFileMsg('');
+    f.arrayBuffer().then(function (buf) {
+      var u8 = new Uint8Array(buf), name = (f.name || '').toLowerCase();
+      if (startsWith(u8, [0xD0, 0xCF, 0x11, 0xE0])) {
+        showFileMsg('Ce fichier est un ancien document Word (.doc). Dans Word, ouvrez-le puis faites « Fichier → Enregistrer sous » et choisissez le format « Document Word (*.docx) ».', true); return;
+      }
+      if (startsWith(u8, [0x50, 0x4B, 0x03, 0x04]) || /\.docx$/.test(name)) {
+        return readDocx(buf).then(function (res) {
+          if (!res.text.trim()) { showFileMsg('Ce document Word ne contient pas de texte.', true); return; }
+          setSide(side, res.text);
+          showFileMsg('Fichier Word « ' + f.name + ' » chargé dans la colonne de ' + (side === 'L' ? 'gauche' : 'droite') + ' : ' + res.paras + ' paragraphes.' + (res.bilingual ? ' (C’était un tableau bilingue : seule la colonne anglaise a été gardée. Pour garder les deux langues, utilisez « Charger un fichier Word bilingue ».)' : ''), false);
+        }).catch(function () { showFileMsg('Impossible de lire ce fichier Word. Enregistrez-le au format .docx.', true); });
+      }
+      if (/\.(pdf|rtf|odt|pages)$/.test(name)) { showFileMsg('Ce type de fichier n’est pas pris en charge. Utilisez un fichier Word (.docx) ou un fichier texte (.txt).', true); return; }
+      var d = decodeTextBytes(buf);
+      setSide(side, d.text.replace(/\r\n?/g, '\n'));
+      showFileMsg('Fichier « ' + f.name + ' » chargé dans la colonne de ' + (side === 'L' ? 'gauche' : 'droite') + ' (encodage détecté : ' + d.enc + ').', false);
+    }).catch(function () { showFileMsg('Impossible de lire ce fichier.', true); });
+  }
+  function loadBilingualDocx(f) {
+    if (!f) return;
+    showFileMsg('');
+    f.arrayBuffer().then(function (buf) {
+      var u8 = new Uint8Array(buf);
+      if (startsWith(u8, [0xD0, 0xCF, 0x11, 0xE0])) {
+        showFileMsg('Ce fichier est un ancien document Word (.doc). Dans Word, ouvrez-le puis faites « Fichier → Enregistrer sous » et choisissez le format « Document Word (*.docx) ».', true); return;
+      }
+      return readDocxPair(buf).then(function (r) {
+        if (!r.found || !r.left.length) {
+          showFileMsg('Ce document Word ne contient pas de tableau à 2 colonnes. Chargez plutôt un fichier pour chaque colonne, ci-dessous.', true); return;
+        }
+        txtL.value = r.left.join('\n\n'); txtR.value = r.right.join('\n\n');
+        refreshMeta2(); save();
+        showFileMsg('Fichier Word bilingue « ' + f.name + ' » chargé : ' + r.left.length + ' paires de paragraphes (colonne de gauche du Word → gauche, colonne de droite → droite). Utilisez « Inverser gauche / droite » si besoin.', false);
+      }).catch(function () { showFileMsg('Impossible de lire ce fichier Word. Enregistrez-le au format .docx.', true); });
+    }).catch(function () { showFileMsg('Impossible de lire ce fichier.', true); });
+  }
+  $('btn-bi-docx').addEventListener('click', function () { $('file-bi').click(); });
+  $('file-bi').addEventListener('change', function (e) { loadBilingualDocx(e.target.files[0]); e.target.value = ''; });
+  $('btn-file-l').addEventListener('click', function () { $('file-l').click(); });
+  $('btn-file-r').addEventListener('click', function () { $('file-r').click(); });
+  $('file-l').addEventListener('change', function (e) { loadSideFile('L', e.target.files[0]); e.target.value = ''; });
+  $('file-r').addEventListener('change', function (e) { loadSideFile('R', e.target.files[0]); e.target.value = ''; });
+  txtL.addEventListener('input', function () { refreshMeta2(); save(); });
+  txtR.addEventListener('input', function () { refreshMeta2(); save(); });
+  labL.addEventListener('input', save); labR.addEventListener('input', save);
+  $('btn-swap').addEventListener('click', function () {
+    var a = txtL.value, b = labL.value;
+    txtL.value = txtR.value; txtR.value = a; labL.value = labR.value; labR.value = b;
+    refreshMeta2(); save(); showFileMsg('Colonnes inversées : gauche ↔ droite.', false);
+  });
+  $('btn-clear2').addEventListener('click', function () { txtL.value = ''; txtR.value = ''; refreshMeta2(); save(); showFileMsg(''); });
+  // glisser-déposer : sur une colonne = ce côté ; ailleurs en mode 2 colonnes = fichier Word bilingue
+  ['txt-l', 'txt-r'].forEach(function (id) {
+    var el = $(id), side = id === 'txt-l' ? 'L' : 'R';
+    el.addEventListener('drop', function (e) {
+      if (e.dataTransfer.files[0]) { e.preventDefault(); e.stopPropagation(); txt.style.outline = ''; loadSideFile(side, e.dataTransfer.files[0]); }
+    });
+  });
   $('btn-clear').addEventListener('click', function () { txt.value = ''; refreshMeta(); save(); showFileMsg(''); txt.focus(); });
   txt.addEventListener('input', function () { refreshMeta(); save(); });
   durEl.addEventListener('change', save);
   var setup = $('setup');
   ['dragover', 'dragenter'].forEach(function (ev) { setup.addEventListener(ev, function (e) { e.preventDefault(); txt.style.outline = '3px dashed #ffe566'; }); });
   ['dragleave', 'drop'].forEach(function (ev) { setup.addEventListener(ev, function () { txt.style.outline = ''; }); });
-  setup.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+  setup.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) { if (mode === 2) loadBilingualDocx(e.dataTransfer.files[0]); else readFile(e.dataTransfer.files[0]); } });
 
   // ---------- affichage ----------
-  function applyFont() { document.documentElement.style.setProperty('--fs', fontPx + 'px'); }
+  function applyFont() {
+    document.documentElement.style.setProperty('--fs', fontPx + 'px');
+    document.documentElement.style.setProperty('--fs2', font2 + 'px');
+  }
   function build() {
+    if (mode === 2) { build2(); return; }
+    document.body.classList.remove('two-tv');
+    $('colhead').classList.remove('has');
     var list = splitParas(txt.value);
     content.innerHTML = '<div class="pad-top"></div>';
     paras = list.map(function (p, i) {
       var d = document.createElement('div'); d.className = 'para'; d.textContent = p; content.appendChild(d); return d;
     });
+    var pb = document.createElement('div'); pb.className = 'pad-bot'; content.appendChild(pb);
+    layout();
+  }
+  function build2() {
+    var L = splitParas(txtL.value), R = splitParas(txtR.value), n = Math.max(L.length, R.length);
+    document.body.classList.add('two-tv');
+    var hl = labL.value.trim(), hr = labR.value.trim();
+    $('head-l').textContent = hl; $('head-r').textContent = hr;
+    $('colhead').classList.toggle('has', !!(hl || hr));
+    content.innerHTML = '<div class="pad-top"></div>';
+    paras = [];
+    for (var i = 0; i < n; i++) {
+      var row = document.createElement('div'); row.className = 'prow';
+      var a = document.createElement('div'); a.className = 'cell'; a.textContent = L[i] || '';
+      var b = document.createElement('div'); b.className = 'cell'; b.textContent = R[i] || '';
+      row.appendChild(a); row.appendChild(b); content.appendChild(row); paras.push(row);
+    }
     var pb = document.createElement('div'); pb.className = 'pad-bot'; content.appendChild(pb);
     layout();
   }
@@ -458,7 +704,7 @@
     if (c !== curIdx) { if (paras[curIdx]) paras[curIdx].classList.remove('cur'); if (paras[c]) paras[c].classList.add('cur'); curIdx = c; }
     bar.style.width = (maxPos ? pos / maxPos * 100 : 0) + '%';
     var remain = maxPos ? Math.max(0, (maxPos - pos) / pxPerSec()) : 0;
-    stateEl.textContent = (playing ? '▶ ' : '⏸ ') + 'Paragraphe ' + (c + 1) + '/' + paras.length + ' · ' + Math.round(lpm) + ' lignes/min' + (playing && remain ? ' · reste ≈ ' + Math.ceil(remain / 60) + ' min' : '');
+    stateEl.textContent = (playing ? '▶ ' : '⏸ ') + (mode === 2 ? 'Paire ' : 'Paragraphe ') + (c + 1) + '/' + paras.length + ' · ' + Math.round(lpm) + ' lignes/min' + (playing && remain ? ' · reste ≈ ' + Math.ceil(remain / 60) + ' min' : '');
   }
   function toast(s) { toastEl.textContent = s; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 1400); }
   function showUi() { tv.classList.add('show-ui'); clearTimeout(uiTimer); uiTimer = setTimeout(function () { tv.classList.remove('show-ui'); }, 4000); }
@@ -478,15 +724,20 @@
   }
   function clamp(v) { return Math.max(0, Math.min(maxPos, v)); }
   function goPara(delta) {
-    tween = null; var c = curIndex(), target;
-    if (delta > 0) { target = null; for (var i = 0; i < tops.length; i++) { if (tops[i] > pos + 3) { target = tops[i]; break; } } if (target === null) target = maxPos; }
-    else { target = 0; for (var j = tops.length - 1; j >= 0; j--) { if (tops[j] < pos - 3) { target = tops[j]; break; } } }
+    var from = tween ? tween.to : pos; tween = null; var target;   // enchaîne les appuis rapides
+    if (delta > 0) { target = null; for (var i = 0; i < tops.length; i++) { if (tops[i] > from + 3) { target = tops[i]; break; } } if (target === null) target = maxPos; }
+    else { target = 0; for (var j = tops.length - 1; j >= 0; j--) { if (tops[j] < from - 3) { target = tops[j]; break; } } }
     tween = { to: clamp(target) };
   }
   function setPlaying(v) { playing = v; if (v && pos >= maxPos - 1) pos = 0; toast(playing ? '▶ Défilement' : '⏸ Pause'); render(); }
   function setSpeed(d) { lpm = Math.max(1, Math.min(60, Math.round((lpm + d) * 2) / 2)); toast('Vitesse : ' + lpm + ' lignes/min'); render(); save(); }
   function setSize(f) {
     var anchor = curIndex(), within = pos - (tops[anchor] || 0);
+    if (mode === 2) {
+      font2 = Math.max(20, Math.min(160, Math.round(font2 * f))); applyFont(); layout();
+      pos = clamp((tops[anchor] || 0) + within * f); tween = null; render(); toast('Taille : ' + font2 + ' px'); save();
+      return;
+    }
     fontPx = Math.max(30, Math.min(220, Math.round(fontPx * f))); applyFont(); layout();
     pos = clamp((tops[anchor] || 0) + within * f); tween = null; render(); toast('Taille : ' + fontPx + ' px'); save();
   }
@@ -519,7 +770,8 @@
   function requestWake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); }
 
   function start() {
-    if (!words(txt.value)) return;
+    if (mode === 2) { if (!(words(txtL.value) || words(txtR.value))) return; }
+    else if (!words(txt.value)) return;
     save(); applyFont(); document.body.classList.add('is-tv'); playing = false; pos = 0; tween = null; curIdx = -1;
     build();
     var mins = parseFloat(durEl.value);
@@ -560,9 +812,9 @@
     if (used) { e.preventDefault(); showUi(); }
   });
 
-  window.__tv = { start: start, get pos() { return pos; }, get maxPos() { return maxPos; }, get cur() { return curIndex(); }, get lpm() { return lpm; }, get fontPx() { return fontPx; }, get widthPct() { return widthPct; }, get light() { return light; }, get playing() { return playing; }, get n() { return paras.length; } };
+  window.__tv = { start: start, get pos() { return pos; }, get maxPos() { return maxPos; }, get cur() { return curIndex(); }, get lpm() { return lpm; }, get fontPx() { return fontPx; }, get widthPct() { return widthPct; }, get light() { return light; }, get mode() { return mode; }, get font2() { return font2; }, get playing() { return playing; }, get n() { return paras.length; } };
 
-  load(); applyFont(); applyWidth(); applyColors(); refreshMeta();
+  load(); applyMode(); applyFont(); applyWidth(); applyColors(); refreshMeta();
   requestAnimationFrame(function (t) { lastT = t; requestAnimationFrame(frame); });
 })();
 </script>
